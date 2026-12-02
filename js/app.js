@@ -1,0 +1,394 @@
+// app.js — Diario della cefalea: interfaccia, archivio cifrato e resoconto PDF.
+import { Store } from './store.js';
+import { Sync } from './sync.js';
+
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dkey(new Date());
+const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const pDate=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=pDate(s);d.setDate(d.getDate()+n);return dkey(d)};
+const fD=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
+const MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+const OPT={
+ sede:['Ad anello (a cerchio)','Fronte','Tempia destra','Tempia sinistra','Entrambe le tempie','Intorno agli occhi','Sommità del capo','Nuca','Tutta la testa'],
+ tipo:['Gravativo (peso, oppressione)','Pulsante (batte)'],
+ prodromi:['Nessuno','Disturbi visivi','Stanchezza','Pallore','Irritabilità','Nausea','Sbadigli','Formicolii'],
+ associati:['Nausea','Vomito','Vertigine','Fonofobia (fastidio ai rumori)','Fotofobia (fastidio alla luce)','Mal di pancia','Mal di collo','Febbre'],
+ interferenza:['Nessuna','Lieve – continua le attività','Moderata – deve fermarsi','Grave – a letto / torna a casa']
+};
+const WB={0:'Nessun male',2:"Un po' di male",4:"Un po' più di male",6:'Ancora più male',8:'Molto più male',10:'Il peggior male'};
+const STOPS=[[0,[178,190,214]],[1,[255,225,120]],[4,[255,170,70]],[7,[226,70,55]],[10,[120,20,55]]];
+const icol=i=>{if(i==null)return 'var(--empty)';let a=STOPS[0],b=STOPS[STOPS.length-1];for(let k=0;k<STOPS.length-1;k++)if(i>=STOPS[k][0]&&i<=STOPS[k+1][0]){a=STOPS[k];b=STOPS[k+1];break}const t=b[0]===a[0]?0:(i-a[0])/(b[0]-a[0]);return 'rgb('+a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*t)).join(',')+')'};
+const iink=i=>i!=null&&i>=6?'#fff':'#1b1f33';
+
+let EPS=[], PER=[], editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
+const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const validEp=e=>e&&typeof e.start==='string'&&e.start.length>=10;
+const validPer=p=>p&&typeof p.from==='string'&&typeof p.to==='string';
+/* ---------- archivio ---------- */
+async function putEp(d){const {id,...x}=d;await app.store.put('ep:'+id,x);EPS=EPS.filter(e=>e.id!==id).concat([d]);changed()}
+async function rmEp(id){await app.store.remove('ep:'+id);EPS=EPS.filter(e=>e.id!==id);changed()}
+async function putPer(d){const {id,...x}=d;await app.store.put('per:'+id,x);PER=PER.filter(e=>e.id!==id).concat([d]);changed()}
+async function rmPer(id){await app.store.remove('per:'+id);PER=PER.filter(e=>e.id!==id);changed()}
+function changed(){renderAll();scheduleSync(1500)}
+async function loadAll(){const st=await app.store.loadState();EPS=[...st.eps.values()].filter(validEp);PER=[...st.pers.values()].filter(validPer);
+ SET.nome=st.cfg.nome??SET.nome;SET.dest=st.cfg.dest??SET.dest;if(document.activeElement!==$('#sName'))$('#sName').value=SET.nome;if(document.activeElement!==$('#sDest'))$('#sDest').value=SET.dest;renderAll()}
+const short=s=>s.replace(/ \(.*\)$/,'').replace(/ –.*$/,'');
+
+/* ---------- dati ---------- */
+const medsOf=e=>(e.farmaci||[]).filter(m=>m&&m.nome&&m.nome.trim());
+const durMin=e=>{if(!e.end||!e.start||e.start.length<16||e.end.length<16)return null;const a=new Date(e.start),b=new Date(e.end);const m=(b-a)/6e4;return m>=0?m:null};
+const fDur=m=>m==null?'':m<60?Math.round(m)+' min':Math.floor(m/60)+' h'+(Math.round(m%60)?' '+Math.round(m%60)+' min':'');
+const daysOf=e=>{const s=e.start.slice(0,10);let en=(e.end||e.start).slice(0,10);if(en<s)en=s;const out=[s];let d=s;for(let k=0;k<6&&d<en;k++){d=addDays(d,1);out.push(d)}return out};
+const sorted=()=>EPS.slice().sort((a,b)=>b.start.localeCompare(a.start));
+function period(){const p=$('#preset').value,t=today();
+ if(p==='all'){const f=EPS.length?EPS.reduce((m,e)=>e.start<m?e.start:m,EPS[0].start).slice(0,10):t;return{from:f,to:t,label:'Tutto il diario'}}
+ if(p==='custom'){const f=$('#pFrom').value||addDays(t,-89),to=$('#pTo').value||t;return{from:f<=to?f:to,to:f<=to?to:f,label:''}}
+ return{from:addDays(t,-(+p)+1),to:t,label:$('#preset').selectedOptions[0].textContent}}
+const inP=(e,p)=>{const s=e.start.slice(0,10);return s>=p.from&&s<=p.to};
+function dayMap(eps){const m={};for(const e of eps)for(const d of daysOf(e)){const o=m[d]||(m[d]={max:null,med:false,eps:[]});if(e.intensita!=null&&(o.max==null||e.intensita>o.max))o.max=e.intensita;if(medsOf(e).length)o.med=true;o.eps.push(e)}return m}
+function stats(p){const eps=EPS.filter(e=>inP(e,p));const dm=dayMap(eps);const nd=Math.round((pDate(p.to)-pDate(p.from))/864e5)+1;
+ const hd=Object.keys(dm).filter(d=>d>=p.from&&d<=p.to).length;const iv=eps.map(e=>e.intensita).filter(v=>v!=null);
+ const du=eps.map(durMin).filter(v=>v!=null);const withMed=eps.filter(e=>medsOf(e).length).length;
+ return{eps,n:eps.length,nd,hd,avg:iv.length?iv.reduce((a,b)=>a+b,0)/iv.length:null,max:iv.length?Math.max(...iv):null,dur:du.length?du.reduce((a,b)=>a+b,0)/du.length:null,withMed,medDays:Object.entries(dm).filter(([d,o])=>d>=p.from&&d<=p.to&&o.med).length}}
+const fmt1=v=>v==null?'–':v.toFixed(1).replace('.',',');
+
+/* ---------- testo per resoconto ---------- */
+const join=(arr,altro)=>[...(arr||[]).map(short),altro].filter(Boolean).join(', ');
+function rowText(e){
+ const meds=medsOf(e).map(m=>[m.nome.trim(),m.dose,m.ora?'ore '+m.ora:'',m.effetto?'(effetto: '+m.effetto.toLowerCase()+')':''].filter(Boolean).join(' '));
+ return{inizio:fD(e.start.slice(0,10))+(e.start.length>10?'\nore '+e.start.slice(11,16):''),
+  prodromi:join(e.prodromi,e.prodromiAltro),intensita:e.intensita,sede:join(e.sede,e.sedeAltro),
+  tipo:join(e.tipo,e.tipoAltro),associati:join(e.associati,e.associatiAltro),
+  interferenza:[e.interferenza?short(e.interferenza):'',e.interfNote].filter(Boolean).join(': '),
+  farmaci:meds.length?meds.join('; '):(e.noMed?'Nessuno':''),
+  fine:e.end?fD(e.end.slice(0,10))+(e.end.length>10?'\nore '+e.end.slice(11,16):'')+(durMin(e)!=null?'\n('+fDur(durMin(e))+')':''):(e.ongoing?'in corso':''),
+  note:e.note||''}}
+
+/* ---------- render ---------- */
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2800)}
+function kpis(el,items){el.innerHTML=items.map(([v,l])=>'<div class="kpi"><b>'+esc(v)+'</b><span>'+esc(l)+'</span></div>').join('')}
+function epCard(e){const r=rowText(e),i=e.intensita,d=pDate(e.start.slice(0,10));
+ const when=cap(d.toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}))+(e.start.length>10?' · '+e.start.slice(11,16):'');
+ const dur=durMin(e);
+ return '<button class="ep" data-id="'+esc(e.id)+'"><span class="badge" style="background:'+icol(i)+';color:'+iink(i)+'">'+(i==null?'–':i)+'</span><span><span class="t">'+esc(when)+(dur!=null?' <span class="muted">· '+esc(fDur(dur))+'</span>':e.ongoing?' <span class="muted">· in corso</span>':'')+'</span><span class="d" style="display:block">'+esc([r.sede,r.tipo].filter(Boolean).join(' · ')||'Sede e tipo non indicati')+'</span>'+
+ (medsOf(e).length?'<span class="tag med">'+esc(medsOf(e).map(m=>m.nome.trim()).join(', '))+'</span>':e.noMed?'<span class="tag">Nessun farmaco</span>':'')+
+ (e.associati||[]).map(a=>'<span class="tag">'+esc(short(a))+'</span>').join('')+(e.note?'<span class="nt">'+esc(e.note)+'</span>':'')+'</span></button>'}
+function renderList(){const L=sorted();
+ const t=today(),p={from:addDays(t,-29),to:t},s=stats(p);
+ const last=L[0]?Math.round((pDate(t)-pDate(L[0].start.slice(0,10)))/864e5):null;
+ kpis($('#kpiQuick'),[[s.n,'episodi negli ultimi 30 giorni'],[s.withMed,'con farmaco'],[last==null?'–':last===0?'oggi':last===1?'ieri':last+' gg fa','ultimo episodio']]);
+ if(!L.length&&!PER.length){$('#list').innerHTML='<div class="card"><h3>Il diario è vuoto</h3><p class="muted" style="margin:6px 0 0">Registra il primo episodio con il pulsante qui sopra. Se hai già un diario in PDF, caricalo nella chat con Claude: gli episodi verranno importati qui.</p></div>';return}
+ const items=L.map(e=>({k:e.start,e})).concat(PER.map(p=>({k:p.to+'T99',p}))).sort((a,b)=>b.k.localeCompare(a.k));
+ let h='',cur='';for(const it of items){const m=it.k.slice(0,7);if(m!==cur){cur=m;h+='<div class="month">'+cap(MESI[+m.slice(5)-1])+' '+m.slice(0,4)+'</div>'}h+=it.e?epCard(it.e):perCard(it.p)}
+ $('#list').innerHTML=h}
+const perLabel=p=>p.from===p.to?'Note del '+fD(p.from):'Note del periodo '+fD(p.from)+' – '+fD(p.to);
+function perCard(p){return '<button class="per" data-pid="'+esc(p.id)+'"><b>'+esc(perLabel(p))+'</b><span class="nt" style="display:-webkit-box;margin-top:4px">'+esc(p.testo||'')+'</span></button>'}
+const perOn=d=>PER.filter(p=>d>=p.from&&d<=p.to);
+function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),d.getMonth(),1)}
+ const y=calM.getFullYear(),mo=calM.getMonth();$('#calTitle').textContent=cap(MESI[mo])+' '+y;
+ const dm=dayMap(EPS),first=(new Date(y,mo,1).getDay()+6)%7,nd=new Date(y,mo+1,0).getDate(),t=today();
+ let h=['Lu','Ma','Me','Gi','Ve','Sa','Do'].map(w=>'<div class="wd">'+w+'</div>').join('');
+ for(let k=0;k<first;k++)h+='<div class="day out"></div>';
+ let hd=0,md=0;
+ for(let d=1;d<=nd;d++){const k=y+'-'+pad(mo+1)+'-'+pad(d),o=dm[k];if(o){hd++;if(o.med)md++}
+  const bg=o?icol(o.max??0):'var(--empty)',ink=o?iink(o.max):'var(--mut)';
+  h+='<button class="day'+(k===t?' today':'')+(!o&&perOn(k).length?' pd':'')+(k===selDay?' sel':'')+'" data-d="'+k+'" style="background:'+bg+';color:'+ink+'" aria-label="'+d+' '+MESI[mo]+(o?', intensità '+(o.max??'non indicata')+(o.med?', farmaco':''):', nessun mal di testa')+'">'+d+(o?'<small>'+(o.max??'·')+'</small>':'')+(o&&o.med?'<span class="pill"></span>':'')+'</button>'}
+ $('#cal').innerHTML=h;
+ const past=k=>k<=t;const daysPassed=[...Array(nd)].map((_,i)=>y+'-'+pad(mo+1)+'-'+pad(i+1)).filter(past).length;
+ kpis($('#calKpi'),[[hd,'giorni con mal di testa'],[Math.max(0,daysPassed-hd),'giorni senza'],[md,'giorni con farmaco']]);
+ const L=selDay&&dm[selDay]?dm[selDay].eps:[];
+ $('#dayList').innerHTML=selDay?'<div class="month">'+esc(cap(pDate(selDay).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})))+'</div>'+perOn(selDay).map(perCard).join('')+(L.length?L.map(epCard).join(''):'<p class="muted">Nessun mal di testa registrato. <button class="btn" data-newday="'+selDay+'">Registra in questo giorno</button></p>'):''}
+function legend(){let h='<span>Intensità:</span><i style="background:var(--empty)"></i><span style="margin-right:6px">nessuna</span>';for(const v of [1,3,5,7,9])h+='<i style="background:'+icol(v)+'" title="'+v+'"></i>';h+='<span>1 → 10</span><span style="margin-left:10px;display:inline-flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:50%;background:var(--pri);display:inline-block"></span>farmaco</span><span style="margin-left:10px;display:inline-flex;align-items:center;gap:4px"><i style="background:var(--empty);box-shadow:inset 0 0 0 2px var(--mut)"></i>nota di periodo</span>';$('#legend').innerHTML=h}
+function bars(title,rows,total){const mx=Math.max(1,...rows.map(r=>r[1]));return '<div class="card"><h3>'+esc(title)+'</h3><div class="bars" style="margin-top:10px">'+(rows.length?rows.map(([l,v,c])=>'<div class="bar"><span>'+esc(l)+'</span><span class="tr"><span style="width:'+(v/mx*100)+'%;'+(c?'background:'+c:'')+'"></span></span><em>'+v+'</em></div>').join(''):'<p class="muted">Nessun dato</p>')+'</div></div>'}
+function countBy(eps,fn){const m=new Map();for(const e of eps)for(const k of fn(e)){if(!k)continue;m.set(k,(m.get(k)||0)+1)}return [...m.entries()].sort((a,b)=>b[1]-a[1])}
+function renderSum(){const p=period(),s=stats(p);
+ kpis($('#sumKpi'),[[s.n,'episodi'],[s.hd+' / '+s.nd,'giorni con mal di testa'],[fmt1(s.avg),'intensità media (max '+(s.max??'–')+')'],[s.withMed,'episodi con farmaco'],[s.dur==null?'–':fDur(s.dur),'durata media']]);
+ const iv=[...Array(11)].map((_,i)=>[String(i),s.eps.filter(e=>e.intensita===i).length,icol(i)]).filter(r=>r[1]||true);
+ const fasce=[['Notte 0–6',0,6],['Mattina 6–12',6,12],['Pomeriggio 12–18',12,18],['Sera 18–24',18,24]].map(([l,a,b])=>[l,s.eps.filter(e=>{if(e.start.length<16)return false;const h=+e.start.slice(11,13);return h>=a&&h<b}).length]);
+ const meds=countBy(s.eps,e=>medsOf(e).map(m=>cap(m.nome.trim().toLowerCase())));
+ const nomed=s.eps.filter(e=>!medsOf(e).length).length;
+ $('#sumBlocks').innerHTML=bars('Intensità (0–10)',iv)+bars('Ora di inizio',fasce)+
+  bars('Farmaci',[...meds,['Senza farmaco',nomed,'var(--mut)']])+
+  bars('Sintomi associati',countBy(s.eps,e=>(e.associati||[]).map(short)))+
+  bars('Sede',countBy(s.eps,e=>(e.sede||[]).map(short)))+
+  bars('Interferenza',countBy(s.eps,e=>[e.interferenza?short(e.interferenza):'']));
+ const ms=[];let d=pDate(p.from);d=new Date(d.getFullYear(),d.getMonth(),1);const end=pDate(p.to);
+ while(d<=end){const k=dkey(d).slice(0,7);const eps=s.eps.filter(e=>e.start.startsWith(k));const dm=dayMap(eps);const iv2=eps.map(e=>e.intensita).filter(v=>v!=null);
+  ms.push([cap(MESI[d.getMonth()])+' '+d.getFullYear(),eps.length,Object.keys(dm).filter(x=>x.startsWith(k)).length,iv2.length?fmt1(iv2.reduce((a,b)=>a+b,0)/iv2.length):'–',iv2.length?Math.max(...iv2):'–',eps.filter(e=>medsOf(e).length).length]);d=new Date(d.getFullYear(),d.getMonth()+1,1)}
+ $('#monthTbl').innerHTML='<thead><tr><th>Mese</th><th class="n">Episodi</th><th class="n">Giorni</th><th class="n">Media</th><th class="n">Max</th><th class="n">Con farmaco</th></tr></thead><tbody>'+ms.reverse().map(r=>'<tr><td>'+esc(r[0])+'</td>'+r.slice(1).map(v=>'<td class="n">'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody>'}
+function renderExp(){const p=period();const ep=$('#ePeriod');ep.innerHTML=$('#preset').innerHTML;ep.value=$('#preset').value;
+ const eps=EPS.filter(e=>inP(e,p)).sort((a,b)=>a.start.localeCompare(b.start));const nm=$('#oNote').value,note=nm==='col';const nums=noteNums(eps,nm);
+ const cols=['Data e ora inizio cefalea','Sintomi che anticipano la cefalea','Intensità del dolore','Sede del dolore','Tipo di dolore*','Sintomi associati°','Interferenza con le attività','Assunzione di farmaci (quali?)','Data e ora fine dei sintomi'].concat(note?['Note']:[]);
+ const pages=[];for(let i=0;i<eps.length;i+=9)pages.push(eps.slice(i,i+9));if(!pages.length)pages.push([]);
+ $('#expMsg').textContent=eps.length+' episodi dal '+fD(p.from)+' al '+fD(p.to)+'.';
+ $('#pages').innerHTML=pages.map((pg,i)=>'<div class="page"><h4>Diario della cefalea di '+esc(SET.nome||'…')+'</h4><div style="font-size:11px;margin-bottom:8px">Periodo '+fD(p.from)+' – '+fD(p.to)+(SET.dest?' · Per: '+esc(SET.dest):'')+'</div><table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
+  [...Array(9)].map((_,k)=>{const e=pg[k];if(!e)return '<tr>'+cols.map(()=>'<td></td>').join('')+'</tr>';const r=rowText(e);
+   const cells=[r.inizio+(nums.has(e)?'\n→ Nota '+nums.get(e):''),r.prodromi,r.intensita==null?'':r.intensita+(WB[r.intensita]?' – '+WB[r.intensita]:''),r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,r.fine].concat(note?[r.note]:[]);
+   return '<tr>'+cells.map(c=>'<td>'+esc(c).replace(/\n/g,'<br>')+'</td>').join('')+'</tr>'}).join('')+'</tbody></table><div class="pn">Pagina '+(i+1)+' della tabella</div></div>').join('')+(()=>{const ap=appendix(nums,nm==='none'?[]:perIn(p));return ap.length?'<div class="page"><h4>Note di accompagnamento</h4>'+ap.map(a=>'<p style="font-size:12px;margin:8px 0"><b>'+esc(a.title)+'</b><br>'+esc(a.text).replace(/\n/g,'<br>')+'</p>').join('')+'</div>':''})()}
+function appendix(nums,pers){const a=[...nums].map(([e,n])=>({k:e.start,title:'Nota '+n+' – episodio del '+fD(e.start.slice(0,10))+(e.start.length>10?' ore '+e.start.slice(11,16):'')+(e.intensita!=null?'  (intensità '+e.intensita+')':''),text:e.note.trim()}))
+ .concat(pers.filter(x=>x.testo).map(x=>({k:x.from+'T00',title:x.from===x.to?'Note del '+fD(x.from):'Periodo dal '+fD(x.from)+' al '+fD(x.to),text:x.testo})));return a.sort((x,y)=>x.k.localeCompare(y.k))}
+function noteNums(eps,mode){const m=new Map();if(mode==='end'){let n=0;for(const e of eps)if(e.note&&e.note.trim())m.set(e,++n)}return m}
+function renderAll(){$('#ttl').textContent='Diario della cefalea'+(SET.nome?' di '+SET.nome:'');renderList();renderCal();renderSum();if($('#v-exp').classList.contains('on'))renderExp()}
+
+/* ---------- navigazione ---------- */
+function show(v){$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));$$('nav.bar button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));if(v==='exp')renderExp();if(v==='sum')renderSum();window.scrollTo(0,0)}
+$$('nav.bar button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
+$('#prevM').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderCal()};
+$('#nextM').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal()};
+$('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selDay=b.dataset.d===selDay?null:b.dataset.d;renderCal()});
+$('#dayList').addEventListener('click',e=>{const n=e.target.closest('[data-newday]');if(n)openForm(null,n.dataset.newday)});
+document.addEventListener('click',e=>{const q=e.target.closest('.per');if(q){const p=PER.find(x=>x.id===q.dataset.pid);if(p)openPer(p);return}const b=e.target.closest('.ep');if(b){const ep=EPS.find(x=>x.id===b.dataset.id);if(ep)openForm(ep)}});
+$('#preset').addEventListener('change',()=>{const c=$('#preset').value==='custom';$('#customDates').style.display=c?'grid':'none';if(c&&!$('#pFrom').value){$('#pFrom').value=addDays(today(),-89);$('#pTo').value=today()}renderSum()});
+['#pFrom','#pTo'].forEach(s=>$(s).addEventListener('change',renderSum));
+$('#ePeriod').addEventListener('change',()=>{$('#preset').value=$('#ePeriod').value;$('#preset').dispatchEvent(new Event('change'));if($('#preset').value==='custom')show('sum');else renderExp()});
+$('#oNote').addEventListener('change',renderExp);
+let setT;function saveSet(){SET.nome=$('#sName').value.trim();SET.dest=$('#sDest').value.trim();renderAll();clearTimeout(setT);setT=setTimeout(async()=>{try{await app.store.put('cfg:main',{nome:SET.nome,dest:SET.dest});scheduleSync(1500)}catch(err){toast('Impostazioni non salvate')}},800)}
+$('#sName').addEventListener('input',saveSet);$('#sDest').addEventListener('input',saveSet);
+
+/* ---------- modulo ---------- */
+const sel={};
+function buildChips(){$$('.chips[data-g]').forEach(c=>{const g=c.dataset.g;c.innerHTML=OPT[g].map(o=>'<button type="button" class="chip" aria-pressed="false" data-o="'+esc(o)+'">'+esc(o)+'</button>').join('')})}
+buildChips();
+$('#nrs').innerHTML=[...Array(11)].map((_,i)=>'<button type="button" class="n" data-n="'+i+'" aria-pressed="false" style="background:'+icol(i)+';color:'+iink(i)+'">'+i+'</button>').join('');
+function faceSvg(i){const m=Math.round(i/2);const mouth=['M18 33 Q27 42 36 33','M18 34 Q27 40 36 34','M19 35 L35 35','M19 37 Q27 32 35 37','M18 38 Q27 30 36 38','M17 39 Q27 29 37 39'][m];
+ const brows=m>=3?'<path d="M14 15 l8 3 M40 15 l-8 3" stroke="#1b1f33" stroke-width="2" stroke-linecap="round"/>':'';
+ const tears=m>=5?'<path d="M17 26 q-2 5 1 6 q3-1 1-6z" fill="#5aa9e6"/>':'';
+ return '<svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="25" fill="'+icol(i)+'" stroke="#1b1f33" stroke-width="2"/>'+brows+'<circle cx="19" cy="22" r="3" fill="#1b1f33"/><circle cx="35" cy="22" r="3" fill="#1b1f33"/>'+tears+'<path d="'+mouth+'" fill="none" stroke="#1b1f33" stroke-width="2.5" stroke-linecap="round"/></svg>'}
+function setN(i){sel.intensita=i;$$('#nrs .n').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===i));
+ $('#face').innerHTML=i==null?'<span class="muted">Tocca un numero da 0 (nessun dolore) a 10 (il peggior male).</span>':faceSvg(i)+'<div><b>'+i+' su 10</b><div class="muted">'+esc(WB[i]||WB[i-1]+' / '+WB[i+1])+'</div></div>'}
+$('#nrs').addEventListener('click',e=>{const b=e.target.closest('.n');if(b)setN(+b.dataset.n===sel.intensita?null:+b.dataset.n)});
+$('#form').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const g=b.parentElement.dataset.g;const on=b.getAttribute('aria-pressed')!=='true';
+ if(g==='interferenza'||(g==='prodromi'&&b.dataset.o==='Nessuno')||(g==='prodromi'&&on))b.parentElement.querySelectorAll('.chip').forEach(x=>{if(g==='interferenza'||(b.dataset.o==='Nessuno'?x!==b:x.dataset.o==='Nessuno'))x.setAttribute('aria-pressed','false')});
+ b.setAttribute('aria-pressed',on)});
+function medRow(m={}){const d=document.createElement('div');d.className='med';
+ d.innerHTML='<div><label class="f">Farmaco</label><input type="text" list="medNames" class="mN" value="'+esc(m.nome||'')+'" placeholder="Nome"></div><div><label class="f">Dose</label><input type="text" class="mD" value="'+esc(m.dose||'')+'" placeholder="es. 250 mg"></div><div><label class="f">Ora</label><input type="time" class="mO" value="'+esc(m.ora||'')+'"></div><button type="button" class="x" aria-label="Rimuovi farmaco">✕</button>'+
+ '<div class="medfx"><select class="mE" aria-label="Effetto del farmaco"><option value="">Effetto: non indicato</option><option>Passato</option><option>Migliorato</option><option>Nessun effetto</option></select></div>';
+ d.querySelector('.mE').value=m.effetto||'';d.querySelector('.x').onclick=()=>d.remove();$('#meds').append(d)}
+$('#addMed').onclick=()=>{$('#noMed').checked=false;medRow({ora:nowT()})};
+$('#noMed').addEventListener('change',()=>{if($('#noMed').checked)$('#meds').innerHTML=''});
+$('#ongoing').addEventListener('change',()=>{$('#endBox').style.display=$('#ongoing').checked?'none':'grid'});
+function openForm(e,day){editId=e?e.id:null;$('#fTitle').textContent=e?'Modifica episodio':'Nuovo episodio';$('#fDel').style.display=e?'':'none';
+ e=e||{start:(day||today())+(day&&day!==today()?'':'T'+nowT())};
+ $('#sD').value=e.start.slice(0,10);$('#sT').value=e.start.length>10?e.start.slice(11,16):'';
+ $('#eD').value=e.end?e.end.slice(0,10):'';$('#eT').value=e.end&&e.end.length>10?e.end.slice(11,16):'';
+ $('#ongoing').checked=!!e.ongoing;$('#endBox').style.display=e.ongoing?'none':'grid';
+ for(const g of Object.keys(OPT)){const v=g==='interferenza'?[e.interferenza]:(e[g]||[]);$$('.chips[data-g='+g+'] .chip').forEach(b=>b.setAttribute('aria-pressed',v.includes(b.dataset.o)))}
+ for(const k of ['sedeAltro','tipoAltro','prodromiAltro','associatiAltro','interfNote','note'])$('#'+k).value=e[k]||'';
+ $('#meds').innerHTML='';(e.farmaci||[]).forEach(medRow);$('#noMed').checked=!!e.noMed;
+ setN(e.intensita??null);$('#sheet').classList.add('on');$('#sheet').scrollTop=0;document.body.style.overflow='hidden'}
+function closeForm(){$('#sheet').classList.remove('on');document.body.style.overflow=''}
+$('#fClose').onclick=closeForm;$('#newBtn').onclick=()=>openForm(null);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('on'))closeForm()});
+function readForm(){const g=k=>$$('.chips[data-g='+k+'] .chip[aria-pressed=true]').map(b=>b.dataset.o);
+ const sd=$('#sD').value;if(!sd)return null;const start=sd+($('#sT').value?'T'+$('#sT').value:'');
+ const ongoing=$('#ongoing').checked;let end='';if(!ongoing&&($('#eD').value||$('#eT').value)){end=($('#eD').value||sd)+($('#eT').value?'T'+$('#eT').value:'')}
+ const farmaci=$$('#meds .med').map(r=>({nome:r.querySelector('.mN').value.trim(),dose:r.querySelector('.mD').value.trim(),ora:r.querySelector('.mO').value,effetto:r.querySelector('.mE').value})).filter(m=>m.nome);
+ return{start,end,ongoing,intensita:sel.intensita??null,sede:g('sede'),sedeAltro:$('#sedeAltro').value.trim(),tipo:g('tipo'),tipoAltro:$('#tipoAltro').value.trim(),
+  prodromi:g('prodromi'),prodromiAltro:$('#prodromiAltro').value.trim(),associati:g('associati'),associatiAltro:$('#associatiAltro').value.trim(),
+  interferenza:g('interferenza')[0]||'',interfNote:$('#interfNote').value.trim(),farmaci,noMed:$('#noMed').checked&&!farmaci.length,note:$('#note').value.trim()}}
+$('#fSave').onclick=async()=>{const d=readForm();if(!d){toast('Indica almeno la data di inizio');$('#sD').focus();return}
+ if(d.end&&d.end<d.start){toast('La fine è prima dell’inizio: controlla le date');return}
+ const old=editId&&EPS.find(x=>x.id===editId);d.updated=new Date().toISOString();d.created=old?.created||d.updated;d.fonte=old?.fonte||'app';
+ const btn=$('#fSave');btn.disabled=true;btn.textContent='Salvataggio…';
+ try{d.id=editId||uid();await putEp(d);closeForm();toast('Episodio salvato')}
+ catch(err){toast('Non salvato: '+(err.message||'riprova'))}
+ finally{btn.disabled=false;btn.textContent='Salva'}};
+let delArm=0;$('#fDel').onclick=async()=>{if(Date.now()-delArm>4000){delArm=Date.now();$('#fDel').textContent='Tocca ancora per eliminare';setTimeout(()=>$('#fDel').textContent='Elimina',4000);return}
+ try{await rmEp(editId);closeForm();toast('Episodio eliminato')}catch(err){toast('Non eliminato: riprova')}$('#fDel').textContent='Elimina'};
+
+/* ---------- note di periodo ---------- */
+function openPer(p){editPid=p?p.id:null;$('#pTitle').textContent=p?'Modifica nota di periodo':'Nuova nota di periodo';$('#pDel').style.display=p?'':'none';
+ $('#pF').value=p?p.from:today();$('#pT').value=p?p.to:today();$('#pTxt').value=p?p.testo||'':'';$('#psheet').classList.add('on');$('#psheet').scrollTop=0;document.body.style.overflow='hidden'}
+function closePer(){$('#psheet').classList.remove('on');document.body.style.overflow=''}
+$('#newPer').onclick=()=>openPer(null);$('#pClose').onclick=closePer;
+$('#pSave').onclick=async()=>{let f=$('#pF').value,t=$('#pT').value||f;if(!f){toast('Indica la data di inizio');return}if(t<f)[f,t]=[t,f];
+ const d={from:f,to:t,testo:$('#pTxt').value.trim(),updated:new Date().toISOString()};const b=$('#pSave');b.disabled=true;
+ try{d.id=editPid||uid();await putPer(d);closePer();toast('Nota salvata')}
+ catch(err){toast('Non salvata: riprova tra poco')}finally{b.disabled=false}};
+let pdelArm=0;$('#pDel').onclick=async()=>{if(Date.now()-pdelArm>4000){pdelArm=Date.now();$('#pDel').textContent='Tocca ancora per eliminare';setTimeout(()=>$('#pDel').textContent='Elimina',4000);return}
+ try{await rmPer(editPid);closePer();toast('Nota eliminata')}catch(err){toast('Non eliminata: riprova')}$('#pDel').textContent='Elimina'};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#psheet').classList.contains('on'))closePer()});
+const perIn=p=>PER.filter(x=>x.to>=p.from&&x.from<=p.to).sort((a,b)=>a.from.localeCompare(b.from));
+
+/* ---------- export ---------- */
+function loadJsPDF(){if(window.jspdf)return Promise.resolve(window.jspdf.jsPDF);return new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/jspdf.umd.min.js';s.onload=()=>ok(window.jspdf.jsPDF);s.onerror=ko;document.head.append(s)})}
+// Su iPhone apre il foglio di condivisione (Salva su File, Mail, AirDrop…); sul Mac scarica il file.
+async function save(filename,data,type){const blob=data instanceof Blob?data:new Blob([data],{type});const file=new File([blob],filename,{type:blob.type||type});
+ if(navigator.canShare&&navigator.canShare({files:[file]})&&matchMedia('(pointer: coarse)').matches){try{await navigator.share({files:[file]})}catch(e){}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+$('#pdfBtn').onclick=async()=>{const b=$('#pdfBtn');b.disabled=true;b.textContent='Preparo il PDF…';
+ try{const J=await loadJsPDF();const p=period();const eps=EPS.filter(e=>inP(e,p)).sort((a,b)=>a.start.localeCompare(b.start));
+  const doc=buildPDF(J,{eps,from:p.from,to:p.to,nome:SET.nome,dest:SET.dest,summary:$('#oSum').checked,noteMode:$('#oNote').value,nums:noteNums(eps,$('#oNote').value),app:appendix(noteNums(eps,$('#oNote').value),$('#oNote').value==='none'?[]:perIn(p)),stats:stats(p),dayMap:dayMap(eps),today:today()});
+  await save('Diario cefalea '+(SET.nome||'')+' '+p.from+' - '+p.to+'.pdf',doc.output('blob'),'application/pdf')}
+ catch(err){toast('Non riesco a creare il PDF: '+(err&&err.message||'riprova'))}
+ finally{b.disabled=false;b.textContent='Scarica PDF'}};
+$('#csvBtn').onclick=()=>{const p=period();const eps=EPS.filter(e=>inP(e,p)).sort((a,b)=>a.start.localeCompare(b.start));
+ const H=['Inizio','Sintomi che anticipano','Intensità','Sede','Tipo','Sintomi associati','Interferenza','Farmaci','Fine','Durata (min)','Note'];
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const rows=eps.map(e=>{const r=rowText(e);return[e.start.replace('T',' '),r.prodromi,r.intensita??'',r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,(e.end||'').replace('T',' '),durMin(e)??'',r.note].map(q).join(';')});
+ save('Diario cefalea '+p.from+' - '+p.to+'.csv','\ufeff'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv')};
+
+/*PDF-START*/
+function buildPDF(JsPDF,o){
+ const doc=new JsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+ const W=297,M=10,TW=W-2*M,TOP=30,BODY_END=186;
+ const RGB=i=>{let a=STOPS[0],b=STOPS[STOPS.length-1];for(let k=0;k<STOPS.length-1;k++)if(i>=STOPS[k][0]&&i<=STOPS[k+1][0]){a=STOPS[k];b=STOPS[k+1];break}const t=b[0]===a[0]?0:(i-a[0])/(b[0]-a[0]);return a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*t))};
+ const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(20);doc.text('Diario della cefalea di '+(o.nome||'________________'),M,15);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(70);
+  doc.text('Periodo dal '+fD(o.from)+' al '+fD(o.to)+(o.dest?'   ·   Per: '+o.dest:''),M,21.5);doc.setTextColor(20)};
+ const foot=()=>{doc.setFontSize(7.5);doc.setTextColor(60);
+  doc.text('Intensità: scala NRS 0–10 (0 = nessun dolore, 10 = massimo dolore provato). Wong-Baker: 0 nessun male · 2 un po\' di male · 4 un po\' più di male · 6 ancora più male · 8 molto più male · 10 il peggior male.',M,193);
+  doc.text('*Tipo: gravativo, pulsante.   °Sintomi associati: vertigine, vomito, fonofobia, fotofobia.   Resoconto compilato dalla famiglia il '+fD(o.today)+'.',M,197.5);doc.setTextColor(20)};
+ let first=true;
+ if(o.summary){head();const s=o.stats;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Riepilogo del periodo',M,TOP);
+  const k=[[String(s.n),'episodi'],[s.hd+' / '+s.nd,'giorni con mal di testa'],[fmt1(s.avg),'intensità media'],[s.max==null?'–':String(s.max),'intensità massima'],[String(s.withMed),'episodi con farmaco'],[s.dur==null?'–':fDur(s.dur),'durata media']];
+  const kw=TW/k.length;k.forEach(([v,l],i)=>{const x=M+i*kw;doc.setFillColor(242,243,249);doc.roundedRect(x,TOP+3,kw-3,17,2,2,'F');doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(v,x+3,TOP+11.5);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(80);doc.text(l,x+3,TOP+16.5);doc.setTextColor(20)});
+  const meds=new Map();for(const e of o.eps)for(const m of medsOf(e)){const n=cap(m.nome.trim().toLowerCase());meds.set(n,(meds.get(n)||0)+1)}
+  doc.setFontSize(8.5);doc.text('Farmaci assunti: '+(meds.size?[...meds].map(([n,c])=>n+' ('+c+' '+(c===1?'volta':'volte')+')').join(', '):'nessuno'),M,TOP+26);
+  const months=[];let d=pDate(o.from);d=new Date(d.getFullYear(),d.getMonth(),1);while(d<=pDate(o.to)){months.push(new Date(d));d=new Date(d.getFullYear(),d.getMonth()+1,1)}
+  const cw=11.6,ch=7.2,bw=7*cw,gap=(TW-3*bw)/2;let y=TOP+32,col=0;
+  for(const md of months){if(col===3){col=0;y+=ch*7+12}if(y+ch*7+8>BODY_END){foot();doc.addPage();head();y=TOP;col=0}
+   const x=M+col*(bw+gap),yy=md.getFullYear(),mo=md.getMonth();doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(cap(MESI[mo])+' '+yy,x,y);
+   doc.setFont('helvetica','normal');doc.setFontSize(7);['Lu','Ma','Me','Gi','Ve','Sa','Do'].forEach((w,i)=>doc.text(w,x+i*cw+cw/2,y+4.5,{align:'center'}));
+   const st=(new Date(yy,mo,1).getDay()+6)%7,nd=new Date(yy,mo+1,0).getDate();
+   for(let dd=1;dd<=nd;dd++){const pos=st+dd-1,cx=x+(pos%7)*cw,cy=y+6+Math.floor(pos/7)*ch;const key=yy+'-'+pad(mo+1)+'-'+pad(dd);const ob=o.dayMap[key];const inside=key>=o.from&&key<=o.to;
+    if(ob){const c=RGB(ob.max??0);doc.setFillColor(c[0],c[1],c[2])}else doc.setFillColor(inside?240:250,inside?241:250,inside?246:250);
+    doc.roundedRect(cx+.4,cy+.4,cw-.8,ch-.8,1,1,'F');const dark=ob&&ob.max!=null&&ob.max>=6;doc.setTextColor(dark?255:(inside?40:170));
+    doc.setFontSize(6.5);doc.text(String(dd),cx+1.4,cy+3);if(ob){doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text(ob.max==null?'·':String(ob.max),cx+cw-1.6,cy+ch-1.6,{align:'right'});doc.setFont('helvetica','normal')}
+    if(ob&&ob.med){doc.setFillColor(53,64,168);doc.circle(cx+1.9,cy+ch-2,1,'F')}doc.setTextColor(20)}
+   col++}
+  y+=ch*7+10;if(y>BODY_END-6){}else{doc.setFontSize(7.5);doc.setTextColor(70);doc.text('Ogni casella colorata è un giorno con mal di testa; il numero è l\'intensità massima del giorno. Il pallino blu indica che ha assunto un farmaco.',M,Math.min(y,BODY_END));doc.setTextColor(20)}
+  foot();first=false}
+ const NOTECOL=o.noteMode==='col',nums=o.nums||new Map();
+ const cols=NOTECOL?[['Data e ora inizio cefalea',25],['Sintomi che anticipano la cefalea',27],['Intensità del dolore',20],['Sede del dolore',26],['Tipo di dolore*',19],['Sintomi associati°',27],['Interferenza con le attività',28],['Assunzione di farmaci (quali?)',41],['Data e ora fine dei sintomi',25],['Note',39]]
+  :[['Data e ora inizio cefalea',28],['Sintomi che anticipano la cefalea',32],['Intensità del dolore',23],['Sede del dolore',30],['Tipo di dolore*',24],['Sintomi associati°',32],['Interferenza con le attività',32],['Assunzione di farmaci (quali?)',46],['Data e ora fine dei sintomi',30]];
+ const HH=13,minH=(BODY_END-TOP-HH)/9,LH=3.3;
+ const tableHead=()=>{let x=M;doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setDrawColor(90);doc.setLineWidth(.3);
+  for(const [l,w] of cols){doc.setFillColor(236,238,244);doc.rect(x,TOP,w,HH,'FD');const ls=doc.splitTextToSize(l,w-3);const y0=TOP+HH/2-(ls.length-1)*LH/2+1;ls.forEach((t,i)=>doc.text(t,x+w/2,y0+i*LH,{align:'center'}));x+=w}doc.setFont('helvetica','normal')};
+ const prep=e=>{const r=rowText(e);const vals=[r.inizio+(nums.has(e)?'\n> Nota '+nums.get(e):''),r.prodromi,null,r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,r.fine].concat(NOTECOL?[r.note]:[]);doc.setFontSize(8);
+  const lines=vals.map((v,i)=>v==null?[]:doc.splitTextToSize(String(v),cols[i][1]-3));doc.setFontSize(6.3);const wb=e.intensita!=null&&WB[e.intensita]?doc.splitTextToSize(WB[e.intensita],cols[2][1]-2):[];doc.setFontSize(8);
+  const h=Math.max(minH,...lines.map(l=>l.length*LH+4),12.5+wb.length*2.6);return{e,lines,wb,h}};
+ const rows=o.eps.map(prep);const pages=[];let cur=[],used=0;
+ for(const r of rows){if(cur.length&&(cur.length>=9||used+r.h>BODY_END-TOP-HH)){pages.push(cur);cur=[];used=0}cur.push(r);used+=r.h}
+ if(cur.length||!pages.length)pages.push(cur);
+ for(const pg of pages){if(!first)doc.addPage();first=false;head();tableHead();let y=TOP+HH;doc.setDrawColor(90);doc.setLineWidth(.3);
+  const filled=pg.reduce((a,r)=>a+r.h,0);const blanks=Math.max(0,Math.floor((BODY_END-TOP-HH-filled)/minH+.001));
+  const all=pg.concat([...Array(Math.min(blanks,9-pg.length))].map(()=>({blank:true,h:minH})));
+  for(const r of all){let x=M;for(let i=0;i<cols.length;i++){const w=cols[i][1];doc.rect(x,y,w,r.h);
+    if(!r.blank){if(i===2){const v=r.e.intensita;if(v!=null){const c=RGB(v);doc.setFillColor(c[0],c[1],c[2]);doc.circle(x+w/2,y+6,4,'F');doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(v>=6?255:20);doc.text(String(v),x+w/2,y+7.4,{align:'center'});doc.setTextColor(20);doc.setFont('helvetica','normal');doc.setFontSize(6.3);r.wb.forEach((t,k)=>doc.text(t,x+w/2,y+13+k*2.6,{align:'center'}))}}
+     else{doc.setFontSize(8);r.lines[i].forEach((t,k)=>doc.text(t,x+1.5,y+4.2+k*LH))}}
+    x+=w}y+=r.h}
+  foot()}
+ const app=o.app||[];if(app.length){doc.addPage();head();doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Note di accompagnamento',M,TOP);let y=TOP+8;
+  for(const a of app){doc.setFont('helvetica','normal');doc.setFontSize(9.5);const t=doc.splitTextToSize(a.text,TW);const need=6+Math.min(t.length,3)*4.3;if(y+need>BODY_END){foot();doc.addPage();head();y=TOP}
+   doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(a.title,M,y);y+=4.8;doc.setFont('helvetica','normal');
+   for(const line of t){if(y>BODY_END){foot();doc.addPage();head();y=TOP}doc.text(line,M,y);y+=4.3}y+=3.5}
+  foot()}
+ const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(9);doc.setTextColor(40);doc.text('Pagina n° '+i+' di '+n,W-M,203,{align:'right'})}
+ return doc}
+/*PDF-END*/
+
+/* ---------- impostazioni: database, dati, dispositivo ---------- */
+const DONE_IMPORT='Importati';
+function openSettings(){renderSettings();$('#ssheet').classList.add('on');$('#ssheet').scrollTop=0;document.body.style.overflow='hidden'}
+function closeSettings(){$('#ssheet').classList.remove('on');document.body.style.overflow=''}
+function dbFields(){const c=app.sync.cfg;return '<label class="f" for="cUrl">Indirizzo del progetto Supabase</label><input type="url" id="cUrl" value="'+esc(c.url||'')+'" placeholder="https://xxxx.supabase.co" autocomplete="off">'+
+ '<label class="f" for="cKey" style="margin-top:8px">Chiave pubblica (anon o publishable)</label><input type="text" id="cKey" value="'+esc(c.key||'')+'" autocomplete="off" spellcheck="false">'+
+ (c.fromLedger?'<p class="muted" style="margin:6px 0 0">Indirizzo e chiave sono quelli del Bilancio: va bene usare lo stesso progetto.</p>':'')+
+ '<label class="f" for="cEm" style="margin-top:8px">Email dell’utente Supabase</label><input type="text" inputmode="email" id="cEm" value="'+esc((c.session&&c.session.email)||'')+'" autocomplete="username">'+
+ '<label class="f" for="cPw" style="margin-top:8px">Password dell’utente Supabase</label><input type="password" id="cPw" autocomplete="current-password">'}
+function renderSettings(){const c=app.sync.cfg,on=app.sync.loggedIn;
+ $('#sBody').innerHTML='<fieldset><legend>Database e sincronizzazione</legend>'+
+  (on?'<p style="margin:0 0 4px">Collegato come <b>'+esc(c.session.email||'')+'</b></p><p class="muted" id="sStat" style="margin:0 0 10px">'+esc(app.status.msg||'')+'</p><div class="row"><button class="btn pri" id="sNow" type="button">Sincronizza ora</button><button class="btn" id="sOut" type="button">Scollega</button></div>'
+  :'<p class="muted" style="margin:0 0 8px">Senza database il diario resta solo su questo dispositivo. Con il database lo trovi su iPhone e Mac (e sul telefono di chi usa lo stesso utente).</p>'+dbFields()+'<p class="muted" id="sErr" style="color:var(--danger)" hidden></p><button class="btn pri" id="sIn" type="button" style="margin-top:10px;width:100%">Accedi e sincronizza</button>')+
+  '</fieldset><fieldset><legend>Dati</legend>'+
+  '<p class="muted" style="margin:0 0 8px">'+EPS.length+' episodi e '+PER.length+' note di periodo su questo dispositivo.</p>'+
+  '<div class="row"><label class="btn" for="fImp" style="display:inline-flex;align-items:center">Importa dati (JSON)</label><input type="file" id="fImp" accept=".json,application/json" hidden>'+
+  '<button class="btn" id="sExp" type="button">Esporta dati leggibili</button></div>'+
+  '<div class="row" style="margin-top:8px"><button class="btn" id="sBak" type="button">Salva backup cifrato</button><label class="btn" for="fBak" style="display:inline-flex;align-items:center">Ripristina backup</label><input type="file" id="fBak" accept=".json,application/json" hidden></div>'+
+  '<p class="muted" style="margin:8px 0 0">Il backup cifrato si apre solo con la password dell’archivio. I dati leggibili e il CSV invece non sono cifrati: conservali con cura.</p>'+
+  '</fieldset><fieldset><legend>Questo dispositivo</legend><div class="row"><button class="btn" id="sLock" type="button">Blocca con la password</button><button class="btn del" id="sWipe" type="button">Cancella i dati da questo dispositivo</button></div>'+
+  '<p class="muted" style="margin:8px 0 0">«Cancella» toglie il diario solo da qui: resta nel database e sugli altri dispositivi.</p></fieldset>'}
+$('#gear').onclick=openSettings;$('#sClose').onclick=closeSettings;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ssheet').classList.contains('on'))closeSettings()});
+$('#ssheet').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.id==='sIn'){const err=$('#sErr');err.hidden=true;t.disabled=true;t.textContent='Collego…';
+  try{app.sync.setServer($('#cUrl').value,$('#cKey').value);await app.sync.signIn($('#cEm').value.trim(),$('#cPw').value);await runSync(true);renderSettings();toast('Database collegato')}
+  catch(ex){err.hidden=false;err.textContent=ex.message;t.disabled=false;t.textContent='Accedi e sincronizza'}}
+ if(t.id==='sNow'){await runSync(true);renderSettings()}
+ if(t.id==='sOut'){app.sync.signOut();app.status={state:'off',msg:''};renderStatus();renderSettings()}
+ if(t.id==='sExp'){const data={app:'diario-cefalea',tipo:'dati-leggibili',esportato:new Date().toISOString(),impostazioni:{nome:SET.nome,dest:SET.dest},episodi:EPS.slice().sort((a,b)=>a.start.localeCompare(b.start)),periodi:PER.slice().sort((a,b)=>a.from.localeCompare(b.from))};
+  await save('Diario cefalea - dati leggibili '+today()+'.json',JSON.stringify(data,null,1),'application/json')}
+ if(t.id==='sBak'){const b=await app.store.exportBackup();await save('Diario cefalea - backup cifrato '+today()+'.json',JSON.stringify(b),'application/json')}
+ if(t.id==='sLock'){try{await app.store.setKV('key',null)}catch(x){}app.store.lock();closeSettings();renderLock()}
+ if(t.id==='sWipe'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='Tocca ancora: cancello da questo dispositivo';setTimeout(()=>{t.dataset.arm='';t.textContent='Cancella i dati da questo dispositivo'},5000);return}
+  app.sync.signOut();await app.store.wipe();location.reload()}});
+$('#ssheet').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+ try{const data=JSON.parse(await f.text());
+  if(e.target.id==='fImp')await importReadable(data);
+  if(e.target.id==='fBak'){const n=await app.store.importBackup(data,null);await loadAll();scheduleSync(300);toast(n+' elementi ripristinati')}}
+ catch(ex){toast(ex.message||'File non leggibile')}
+ e.target.value='';renderSettings()});
+// Dati leggibili: il file esportato da questa app o quello preparato dal diario in PDF.
+async function importReadable(data){const eps=Array.isArray(data.episodi)?data.episodi:null,pers=Array.isArray(data.periodi)?data.periodi:[];
+ if(!eps)throw new Error('Il file non contiene episodi del diario');
+ let n=0;const tot=eps.length+pers.length;
+ for(const e of eps){if(!validEp(e))continue;const {id,...x}=e;await app.store.put('ep:'+(id||uid()),x);n++;if(n%10===0)toast('Importo '+n+' di '+tot+'…')}
+ for(const p of pers){if(!validPer(p))continue;const {id,...x}=p;await app.store.put('per:'+(id||uid()),x);n++}
+ const imp=data.impostazioni||{};if(imp.nome||imp.dest){await app.store.put('cfg:main',{nome:imp.nome||SET.nome,dest:imp.dest||SET.dest})}
+ await loadAll();scheduleSync(300);toast(DONE_IMPORT+' '+n+' elementi')}
+
+/* ---------- sincronizzazione ---------- */
+let syncTimer=null,syncing=false,syncAgain=false;
+function scheduleSync(delay=1500){clearTimeout(syncTimer);syncTimer=setTimeout(()=>runSync(),delay)}
+async function runSync(force){if(!app.store||!app.store.key||!app.sync.loggedIn){renderStatus();return}
+ if(syncing){syncAgain=true;return}syncing=true;
+ try{app.status={state:'busy',msg:'Sincronizzo…'};renderStatus();const r=await app.sync.run(app.store);
+  if(r.pulled)await loadAll();app.status={state:'ok',msg:'Sincronizzato alle '+nowT()}}
+ catch(e){app.status={state:'err',msg:e.message};if(force)toast(e.message)}
+ finally{syncing=false;renderStatus();const st=$('#sStat');if(st)st.textContent=app.status.msg;if(syncAgain){syncAgain=false;scheduleSync(500)}}}
+function renderStatus(){const d=$('#syncdot');if(!d)return;const s=app.sync.loggedIn?app.status.state:'off';d.className='syncdot '+s;
+ d.title=app.sync.loggedIn?(app.status.msg||'Database collegato'):'Solo su questo dispositivo';d.setAttribute('aria-label',d.title)}
+
+/* ---------- avvio: creazione, collegamento e sblocco ---------- */
+function gate(html){const g=$('#gate');g.innerHTML='<div class="gin">'+html+'</div>';g.hidden=false;$('#appRoot').hidden=true}
+function renderWelcome(){gate('<h1>Diario della cefalea</h1><p class="muted">Gli episodi sono cifrati su questo dispositivo con una password che scegli tu, e sincronizzati sul tuo database Supabase.</p>'+
+ '<button class="btn pri big" id="gNew">Inizia su questo dispositivo</button><button class="btn big" id="gJoin" style="margin-top:10px">Ho già il diario su un altro dispositivo</button>');
+ $('#gNew').onclick=renderCreate;$('#gJoin').onclick=renderJoin}
+function renderCreate(){gate('<h1>Crea l’archivio</h1><p class="muted">La password cifra il diario. Ti verrà chiesta solo la prima volta su ogni dispositivo: salvala nel Portachiavi iCloud o nel tuo gestore password, perché <b>senza password i dati non si recuperano</b>.</p>'+
+ '<form id="gf" novalidate><label class="f" for="p1">Password dell’archivio</label><input type="password" id="p1" autocomplete="new-password">'+
+ '<label class="f" for="p2" style="margin-top:8px">Ripeti la password</label><input type="password" id="p2" autocomplete="new-password">'+
+ '<p class="err" id="gErr" hidden></p><div class="row" style="margin-top:14px"><button type="button" class="btn" id="gBack">Indietro</button><button class="btn pri" style="flex:1">Crea</button></div></form>');
+ $('#gBack').onclick=renderWelcome;
+ $('#gf').onsubmit=async e=>{e.preventDefault();const a=$('#p1').value,b=$('#p2').value,er=$('#gErr');
+  if(a.length<8){er.hidden=false;er.textContent='Almeno 8 caratteri.';return}if(a!==b){er.hidden=false;er.textContent='Le due password non coincidono.';return}
+  await app.store.createVault(a);await enter();toast('Archivio creato. Ora collega il database e importa i dati dalle Impostazioni (ingranaggio).')}}
+function renderJoin(){gate('<h1>Collega questo dispositivo</h1><p class="muted">Inserisci i dati del database e la password dell’archivio scelta sul primo dispositivo.</p><form id="gf" novalidate>'+dbFields()+
+ '<label class="f" for="vp" style="margin-top:8px">Password dell’archivio</label><input type="password" id="vp" autocomplete="current-password">'+
+ '<p class="err" id="gErr" hidden></p><div class="row" style="margin-top:14px"><button type="button" class="btn" id="gBack">Indietro</button><button class="btn pri" style="flex:1" id="gGo">Collega</button></div></form>');
+ $('#gBack').onclick=renderWelcome;
+ $('#gf').onsubmit=async e=>{e.preventDefault();const er=$('#gErr'),b=$('#gGo');er.hidden=true;b.disabled=true;b.textContent='Collego…';
+  try{app.sync.setServer($('#cUrl').value,$('#cKey').value);await app.sync.signIn($('#cEm').value.trim(),$('#cPw').value);
+   const rm=await app.sync.remoteMeta();if(!rm)throw new Error('Nel database non c’è ancora un diario: crealo prima sul primo dispositivo e collegalo al database.');
+   await app.store.adoptMeta(rm,$('#vp').value);await app.sync.run(app.store);await enter();toast('Dispositivo collegato')}
+  catch(ex){er.hidden=false;er.textContent=ex.message;b.disabled=false;b.textContent='Collega'}}}
+function renderLock(){gate('<h1>Diario della cefalea</h1><form id="gf" novalidate><label class="f" for="lp">Password dell’archivio</label><input type="password" id="lp" autocomplete="current-password">'+
+ '<p class="err" id="gErr" hidden></p><button class="btn pri big" style="margin-top:14px">Apri</button></form>');
+ $('#gf').onsubmit=async e=>{e.preventDefault();try{await app.store.unlock($('#lp').value);await enter()}catch(ex){$('#gErr').hidden=false;$('#gErr').textContent=ex.message}}}
+async function enter(){$('#gate').hidden=true;$('#gate').innerHTML='';$('#appRoot').hidden=false;await loadAll();renderStatus();scheduleSync(300)}
+async function boot(){legend();renderAll();
+ app.store=await new Store().open();
+ const meta=await app.store.getMeta();
+ if(!meta)renderWelcome();else if(await app.store.tryAutoUnlock())await enter();else renderLock();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&app.store.key)scheduleSync(200)});
+ setInterval(()=>{if(app.store.key&&!document.hidden)scheduleSync(0)},5*60000);
+ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
+boot().catch(e=>{gate('<h1>Qualcosa non va</h1><p>'+esc(e.message)+'</p>')});
