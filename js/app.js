@@ -23,11 +23,15 @@ const OPT={
  interferenza:['Nessuna','Lieve – continua le attività','Moderata – deve fermarsi','Grave – a letto / torna a casa']
 };
 const WB={0:'Nessun male',2:"Un po' di male",4:"Un po' più di male",6:'Ancora più male',8:'Molto più male',10:'Il peggior male'};
-const STOPS=[[0,[178,190,214]],[1,[255,225,120]],[4,[255,170,70]],[7,[226,70,55]],[10,[120,20,55]]];
-const icol=i=>{if(i==null)return 'var(--empty)';let a=STOPS[0],b=STOPS[STOPS.length-1];for(let k=0;k<STOPS.length-1;k++)if(i>=STOPS[k][0]&&i<=STOPS[k+1][0]){a=STOPS[k];b=STOPS[k+1];break}const t=b[0]===a[0]?0:(i-a[0])/(b[0]-a[0]);return 'rgb('+a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*t)).join(',')+')'};
-const iink=i=>i!=null&&i>=6?'#fff':'#1b1f33';
+// Sei fasce, una per faccina della scala (0, 1–2, 3–4, 5–6, 7–8, 9–10), con le diciture del foglio della clinica.
+const BANDS=[{c:[219,232,245],t:'Nessun male',l:'0'},{c:[255,226,138],t:'Un po’ di male',l:'1–2'},{c:[255,181,77],t:'Un po’ più di male',l:'3–4'},{c:[240,122,58],t:'Ancora più male',l:'5–6'},{c:[207,51,40],t:'Molto più male',l:'7–8'},{c:[116,20,54],t:'Il peggior male',l:'9–10'}];
+const ND=[217,219,227]; // intensità non indicata
+const bandOf=i=>Math.min(5,Math.ceil(i/2));
+const rgbOf=i=>i==null?ND:BANDS[bandOf(i)].c;
+const icol=i=>'rgb('+rgbOf(i).join(',')+')';
+const iink=i=>i!=null&&i>=5?'#fff':'#1b1f33';
 
-const APP_VERSION='1.1.1';
+const APP_VERSION='1.2.0';
 let EPS=[], PER=[], editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -122,7 +126,7 @@ function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),
  for(let k=0;k<first;k++)h+='<div class="day out"></div>';
  let hd=0,md=0;
  for(let d=1;d<=nd;d++){const k=y+'-'+pad(mo+1)+'-'+pad(d),o=dm[k];if(o){hd++;if(o.med)md++}
-  const bg=o?icol(o.max??0):'var(--empty)',ink=o?iink(o.max):'var(--mut)';
+  const bg=o?icol(o.max):'var(--empty)',ink=o?iink(o.max):'var(--mut)';
   const hasNote=(o&&o.eps.some(e=>e.note&&e.note.trim()))||perOn(k).some(p=>p.testo&&p.testo.trim());
   h+='<button class="day'+(k===t?' today':'')+(k===selDay?' sel':'')+'" data-d="'+k+'" style="background:'+bg+';color:'+ink+'" aria-label="'+d+' '+MESI[mo]+(o?', intensità '+(o.max==null?'non indicata':o.max+' su 10')+(o.eps.length>1?', '+o.eps.length+' episodi':'')+(o.med?', farmaco':''):', nessun mal di testa')+(hasNote?', con note':'')+'">'+(o?'<span class="dn">'+d+(o.eps.length>1?'<span class="xn">×'+o.eps.length+'</span>':'')+'</span>'+(o.max==null?'<span class="q" aria-hidden="true">?</span><span class="nd">n.d.</span>':'<span class="fc">'+calFace(o.max)+'</span><span class="iv">'+o.max+'<small>/10</small></span>'):'<span class="dn">'+d+'</span>')+(o&&o.med?'<span class="pill"></span>':'')+'</button>'}
  $('#cal').innerHTML=h;
@@ -130,7 +134,8 @@ function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),
  kpis($('#calKpi'),[[hd,'giorni con mal di testa'],[Math.max(0,daysPassed-hd),'giorni senza'],[md,'giorni con farmaco']]);
  const L=selDay&&dm[selDay]?dm[selDay].eps:[];
  $('#dayList').innerHTML=selDay?'<div class="month">'+esc(cap(pDate(selDay).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})))+'</div>'+perOn(selDay).map(perCard).join('')+(L.length?L.slice().sort(byKey).map(epCard).join(''):'<p class="muted">Nessun mal di testa registrato. <button class="btn" data-newday="'+selDay+'">Registra in questo giorno</button></p>'):''}
-function legend(){let h='<span>Intensità:</span><i style="background:var(--empty)"></i><span style="margin-right:6px">nessuna</span>';for(const v of [1,3,5,7,9])h+='<i style="background:'+icol(v)+'" title="'+v+'"></i>';h+='<span>1 → 10</span><span style="margin-left:10px;display:inline-flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:50%;background:var(--pri);display:inline-block"></span>farmaco</span><span style="margin-left:10px;display:inline-flex;align-items:center;gap:4px"><span class="lq">?</span>intensità non indicata (n.d.)</span><span style="margin-left:10px">×2, ×3 = episodi nello stesso giorno (intensità più alta)</span>';$('#legend').innerHTML=h}
+function legend(){$('#legend').innerHTML='<div class="bkey">'+BANDS.map((b,k)=>'<div style="background:rgb('+b.c.join(',')+');color:'+iink(k*2)+'"><span class="bf">'+calFace(k*2)+'</span><b>'+b.l+'</b><small>'+esc(b.t)+'</small></div>').join('')+'</div>'+
+ '<div class="lx"><span><i style="background:var(--empty)"></i>nessun mal di testa</span><span><span class="lq">?</span>intensità non indicata (n.d.)</span><span><span class="ldot"></span>farmaco</span><span>×2, ×3 = episodi nello stesso giorno (intensità più alta)</span></div>'}
 function bars(title,rows,total){const mx=Math.max(1,...rows.map(r=>r[1]));return '<div class="card"><h3>'+esc(title)+'</h3><div class="bars" style="margin-top:10px">'+(rows.length?rows.map(([l,v,c])=>'<div class="bar"><span>'+esc(l)+'</span><span class="tr"><span style="width:'+(v/mx*100)+'%;'+(c?'background:'+c:'')+'"></span></span><em>'+v+'</em></div>').join(''):'<p class="muted">Nessun dato</p>')+'</div></div>'}
 function countBy(eps,fn){const m=new Map();for(const e of eps)for(const k of fn(e)){if(!k)continue;m.set(k,(m.get(k)||0)+1)}return [...m.entries()].sort((a,b)=>b[1]-a[1])}
 function renderSum(){const p=period(),s=stats(p);
@@ -264,7 +269,7 @@ $('#csvBtn').onclick=()=>{const p=period();const eps=EPS.filter(e=>inP(e,p)).sor
 function buildPDF(JsPDF,o){
  const doc=new JsPDF({orientation:'landscape',unit:'mm',format:'a4'});
  const W=297,M=10,TW=W-2*M,TOP=30,BODY_END=186;
- const RGB=i=>{let a=STOPS[0],b=STOPS[STOPS.length-1];for(let k=0;k<STOPS.length-1;k++)if(i>=STOPS[k][0]&&i<=STOPS[k+1][0]){a=STOPS[k];b=STOPS[k+1];break}const t=b[0]===a[0]?0:(i-a[0])/(b[0]-a[0]);return a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*t))};
+ const RGB=i=>rgbOf(i);
  const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(20);doc.text('Diario della cefalea di '+(o.nome||'________________'),M,15);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(70);
   doc.text('Periodo dal '+fD(o.from)+' al '+fD(o.to)+(o.dest?'   ·   Per: '+o.dest:''),M,21.5);doc.setTextColor(20)};
@@ -284,12 +289,14 @@ function buildPDF(JsPDF,o){
    doc.setFont('helvetica','normal');doc.setFontSize(7);['Lu','Ma','Me','Gi','Ve','Sa','Do'].forEach((w,i)=>doc.text(w,x+i*cw+cw/2,y+4.5,{align:'center'}));
    const st=(new Date(yy,mo,1).getDay()+6)%7,nd=new Date(yy,mo+1,0).getDate();
    for(let dd=1;dd<=nd;dd++){const pos=st+dd-1,cx=x+(pos%7)*cw,cy=y+6+Math.floor(pos/7)*ch;const key=yy+'-'+pad(mo+1)+'-'+pad(dd);const ob=o.dayMap[key];const inside=key>=o.from&&key<=o.to;
-    if(ob){const c=RGB(ob.max??0);doc.setFillColor(c[0],c[1],c[2])}else doc.setFillColor(inside?240:250,inside?241:250,inside?246:250);
-    doc.roundedRect(cx+.4,cy+.4,cw-.8,ch-.8,1,1,'F');const dark=ob&&ob.max!=null&&ob.max>=6;doc.setTextColor(dark?255:(inside?40:170));
-    doc.setFontSize(6.5);doc.text(String(dd),cx+1.4,cy+3);if(ob){doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setFontSize(ob.max==null?8:7);doc.text(ob.max==null?'·':ob.max+'/10',cx+cw-1.2,cy+ch-1.4,{align:'right'});doc.setFont('helvetica','normal')}
+    if(ob){const c=RGB(ob.max);doc.setFillColor(c[0],c[1],c[2])}else doc.setFillColor(inside?240:250,inside?241:250,inside?246:250);
+    doc.roundedRect(cx+.4,cy+.4,cw-.8,ch-.8,1,1,'F');const dark=ob&&ob.max!=null&&ob.max>=5;doc.setTextColor(dark?255:(inside?40:170));
+    doc.setFontSize(6.5);doc.text(String(dd)+(ob&&ob.eps.length>1?' ×'+ob.eps.length:''),cx+1.4,cy+3);if(ob){doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setFontSize(ob.max==null?8:7);doc.text(ob.max==null?'·':ob.max+'/10',cx+cw-1.2,cy+ch-1.4,{align:'right'});doc.setFont('helvetica','normal')}
     if(ob&&ob.med){doc.setFillColor(53,64,168);doc.circle(cx+1.9,cy+ch-2,1,'F')}doc.setTextColor(20)}
    col++}
-  y+=ch*7+10;if(y>BODY_END-6){}else{doc.setFontSize(7.5);doc.setTextColor(70);doc.text('Ogni casella colorata è un giorno con mal di testa; il numero è l\'intensità massima del giorno. Il pallino blu indica che ha assunto un farmaco.',M,Math.min(y,BODY_END));doc.setTextColor(20)}
+  y+=ch*7+10;if(y>BODY_END-6){}else{doc.setFontSize(7.5);doc.setTextColor(70);doc.text('Ogni casella colorata è un giorno con mal di testa; il numero è l\'intensità massima del giorno (×2 = due episodi). Il pallino blu indica che ha assunto un farmaco; grigio = intensità non indicata.',M,Math.min(y,BODY_END));
+   if(y+12<BODY_END){const lw=24;BANDS.forEach((b,k)=>{const x=M+k*(lw+2);doc.setFillColor(b.c[0],b.c[1],b.c[2]);doc.roundedRect(x,y+3,lw,8,1.2,1.2,'F');doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(k>=3?255:30);doc.text(b.l,x+lw/2,y+6.4,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(5.6);doc.text(b.t.replace('’',"'").toUpperCase(),x+lw/2,y+9.4,{align:'center'})});}
+   doc.setTextColor(20)}
   foot();first=false}
  const NOTECOL=o.noteMode==='col',nums=o.nums||new Map();
  const cols=NOTECOL?[['Data e ora inizio cefalea',25],['Sintomi che anticipano la cefalea',27],['Intensità del dolore',20],['Sede del dolore',26],['Tipo di dolore*',19],['Sintomi associati°',27],['Interferenza con le attività',28],['Assunzione di farmaci (quali?)',41],['Data e ora fine dei sintomi',25],['Note',39]]
@@ -307,7 +314,7 @@ function buildPDF(JsPDF,o){
   const filled=pg.reduce((a,r)=>a+r.h,0);const blanks=Math.max(0,Math.floor((BODY_END-TOP-HH-filled)/minH+.001));
   const all=pg.concat([...Array(Math.min(blanks,9-pg.length))].map(()=>({blank:true,h:minH})));
   for(const r of all){let x=M;for(let i=0;i<cols.length;i++){const w=cols[i][1];doc.rect(x,y,w,r.h);
-    if(!r.blank){if(i===2){const v=r.e.intensita;if(v!=null){const c=RGB(v);doc.setFillColor(c[0],c[1],c[2]);doc.roundedRect(x+w/2-7.5,y+2.2,15,7.6,3.8,3.8,'F');doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(v>=6?255:20);doc.text(v+'/10',x+w/2,y+7.3,{align:'center'});doc.setTextColor(20);doc.setFont('helvetica','normal');doc.setFontSize(6.3);r.wb.forEach((t,k)=>doc.text(t,x+w/2,y+13+k*2.6,{align:'center'}))}}
+    if(!r.blank){if(i===2){const v=r.e.intensita;if(v!=null){const c=RGB(v);doc.setFillColor(c[0],c[1],c[2]);doc.roundedRect(x+w/2-7.5,y+2.2,15,7.6,3.8,3.8,'F');doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(v>=5?255:20);doc.text(v+'/10',x+w/2,y+7.3,{align:'center'});doc.setTextColor(20);doc.setFont('helvetica','normal');doc.setFontSize(6.3);r.wb.forEach((t,k)=>doc.text(t,x+w/2,y+13+k*2.6,{align:'center'}))}}
      else{doc.setFontSize(8);r.lines[i].forEach((t,k)=>doc.text(t,x+1.5,y+4.2+k*LH))}}
     x+=w}y+=r.h}
   foot()}
