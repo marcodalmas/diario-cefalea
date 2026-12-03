@@ -31,8 +31,8 @@ const rgbOf=i=>i==null?ND:BANDS[bandOf(i)].c;
 const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=5?'#fff':'#1b1f33';
 
-const APP_VERSION='1.2.1';
-let EPS=[], PER=[], editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
+const APP_VERSION='1.3.0';
+let EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const validEp=e=>e&&typeof e.start==='string'&&e.start.length>=10;
@@ -42,12 +42,14 @@ async function putEp(d){const {id,...x}=d;await app.store.put('ep:'+id,x);EPS=EP
 async function rmEp(id){await app.store.remove('ep:'+id);EPS=EPS.filter(e=>e.id!==id);changed()}
 async function putPer(d){const {id,...x}=d;await app.store.put('per:'+id,x);PER=PER.filter(e=>e.id!==id).concat([d]);changed()}
 async function rmPer(id){await app.store.remove('per:'+id);PER=PER.filter(e=>e.id!==id);changed()}
+async function putDay(date,testo){const o={testo,updated:new Date().toISOString()};await app.store.put('day:'+date,o);DAYS.set(date,{...o,data:date});changed()}
+async function rmDay(date){await app.store.remove('day:'+date);DAYS.delete(date);changed()}
 function changed(){renderAll();scheduleSync(1500)}
 let SCALE=null; // immagine della scala del dolore caricata dall'utente (data URL), mai modificata
 $('#scaleImg').addEventListener('click',()=>{const z=document.createElement('div');z.className='zoomv';z.setAttribute('role','dialog');z.setAttribute('aria-label','Scala del dolore ingrandita');z.innerHTML='<img alt="Scala del dolore">';z.firstChild.src=$('#scaleImg').src;z.onclick=()=>z.remove();document.body.append(z)});
 function showScale(){const f=$('#scaleFig'),on=!!(SCALE&&SCALE.src);if(on){$('#scaleImg').src=SCALE.src;f.hidden=false}else{f.hidden=true;$('#scaleImg').removeAttribute('src')}$('#scaleHint').hidden=on}
 $('#fScale2').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(f){try{await loadScale(f)}catch(ex){toast(ex.message)}}e.target.value=''});
-async function loadAll(){const st=await app.store.loadState();SCALE=(st.img&&st.img.scale)||null;showScale();EPS=[...st.eps.values()].filter(validEp);PER=[...st.pers.values()].filter(validPer);
+async function loadAll(){const st=await app.store.loadState();SCALE=(st.img&&st.img.scale)||null;showScale();EPS=[...st.eps.values()].filter(validEp);PER=[...st.pers.values()].filter(validPer);DAYS=new Map([...st.days].filter(([k,v])=>/^\d{4}-\d\d-\d\d$/.test(k)&&v&&typeof v.testo==='string'));MIGR=!!st.cfg.diario;
  SET.nome=st.cfg.nome??SET.nome;SET.dest=st.cfg.dest??SET.dest;if(document.activeElement!==$('#sName'))$('#sName').value=SET.nome;if(document.activeElement!==$('#sDest'))$('#sDest').value=SET.dest;renderAll()}
 const short=s=>s.replace(/ \(.*\)$/,'').replace(/ –.*$/,'');
 
@@ -115,13 +117,15 @@ function renderList(){const L=sorted();
  const t=today(),p={from:addDays(t,-29),to:t},s=stats(p);
  const last=L[0]?Math.round((pDate(t)-pDate(L[0].start.slice(0,10)))/864e5):null;
  kpis($('#kpiQuick'),[[s.n,'episodi negli ultimi 30 giorni'],[s.withMed,'con farmaco'],[last==null?'–':last===0?'oggi':last===1?'ieri':last+' gg fa','ultimo episodio']]);
- if(!L.length&&!PER.length){$('#list').innerHTML='<div class="card"><h3>Il diario è vuoto</h3><p class="muted" style="margin:6px 0 0">Registra il primo episodio con il pulsante qui sopra. Se hai già un diario in PDF, caricalo nella chat con Claude: gli episodi verranno importati qui.</p></div>';return}
- const items=L.map(e=>({k:epKey(e),e})).concat(PER.map(p=>({k:p.to+'T99',p}))).sort((a,b)=>b.k.localeCompare(a.k));
- let h='',cur='';for(const it of items){const m=it.k.slice(0,7);if(m!==cur){cur=m;h+='<div class="month">'+cap(MESI[+m.slice(5)-1])+' '+m.slice(0,4)+'</div>'}h+=it.e?epCard(it.e):perCard(it.p)}
+ if(!L.length&&!PER.length&&!DAYS.size){$('#list').innerHTML='<div class="card"><h3>Il diario è vuoto</h3><p class="muted" style="margin:6px 0 0">Registra il primo episodio con il pulsante qui sopra. Se hai già un diario in PDF, caricalo nella chat con Claude: gli episodi verranno importati qui.</p></div>';return}
+ const items=L.map(e=>({k:epKey(e),e})).concat(PER.map(p=>({k:p.to+'T99',p}))).concat([...DAYS.keys()].map(d=>({k:d+'T98',dd:d}))).sort((a,b)=>b.k.localeCompare(a.k));
+ let h='',cur='';for(const it of items){const m=it.k.slice(0,7);if(m!==cur){cur=m;h+='<div class="month">'+cap(MESI[+m.slice(5)-1])+' '+m.slice(0,4)+'</div>'}h+=it.e?epCard(it.e):it.dd?dayCard(it.dd,true):perCard(it.p)}
  $('#list').innerHTML=h}
 const perLabel=p=>p.from===p.to?'Note del '+fD(p.from):'Note del periodo '+fD(p.from)+' – '+fD(p.to);
 function perCard(p){return '<div class="per"><button class="perh" type="button" data-pid="'+esc(p.id)+'"><span class="ni">'+NOTE_SVG+'</span><b>'+esc(perLabel(p))+'</b><span class="ed">Modifica</span></button>'+noteBox(p.testo)+'</div>'}
 const perOn=d=>PER.filter(p=>d>=p.from&&d<=p.to);
+const dayLbl=d=>cap(pDate(d).toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}));
+function dayCard(d,withDate){const o=DAYS.get(d);if(!o)return '';return '<div class="dd"><button class="ddh" type="button" data-day="'+d+'">'+(withDate?'Diario di '+esc(dayLbl(d)):'Diario del giorno')+'<span class="ed">Modifica</span></button>'+noteBox(o.testo)+'</div>'}
 function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),d.getMonth(),1)}
  const y=calM.getFullYear(),mo=calM.getMonth();$('#calTitle').textContent=cap(MESI[mo])+' '+y;
  const dm=dayMap(EPS),first=(new Date(y,mo,1).getDay()+6)%7,nd=new Date(y,mo+1,0).getDate(),t=today();
@@ -136,7 +140,7 @@ function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),
  const past=k=>k<=t;const daysPassed=[...Array(nd)].map((_,i)=>y+'-'+pad(mo+1)+'-'+pad(i+1)).filter(past).length;
  kpis($('#calKpi'),[[hd,'giorni con mal di testa'],[Math.max(0,daysPassed-hd),'giorni senza'],[md,'giorni con farmaco']]);
  const L=selDay&&dm[selDay]?dm[selDay].eps:[];
- $('#dayList').innerHTML=selDay?'<div class="month">'+esc(cap(pDate(selDay).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})))+'</div>'+perOn(selDay).map(perCard).join('')+(L.length?L.slice().sort(byKey).map(epCard).join(''):'<p class="muted">Nessun mal di testa registrato. <button class="btn" data-newday="'+selDay+'">Registra in questo giorno</button></p>'):''}
+ $('#dayList').innerHTML=selDay?'<div class="month">'+esc(cap(pDate(selDay).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})))+'</div>'+(DAYS.has(selDay)?dayCard(selDay,false):'<button class="btn ddnew" type="button" data-newdiary="'+selDay+'">+ Scrivi il diario di questo giorno</button>')+perOn(selDay).filter(p=>p.from!==p.to||!DAYS.has(selDay)).map(perCard).join('')+(L.length?L.slice().sort(byKey).map(epCard).join(''):'<p class="muted">Nessun mal di testa registrato. <button class="btn" data-newday="'+selDay+'">Registra in questo giorno</button></p>'):''}
 function legend(){$('#legend').innerHTML='<div class="bkey">'+BANDS.map((b,k)=>'<div style="background:rgb('+b.c.join(',')+');color:'+iink(k*2)+'"><span class="bf">'+calFace(k*2)+'</span><b>'+b.l+'</b><small>'+esc(b.t)+'</small></div>').join('')+'</div>'+
  '<div class="lx"><span><i style="background:var(--empty)"></i>nessun mal di testa</span><span><span class="lq">?</span>intensità non indicata (n.d.)</span><span><span class="ldot"></span>farmaco</span><span>×2, ×3 = episodi nello stesso giorno (intensità più alta)</span></div>'}
 function bars(title,rows,total){const mx=Math.max(1,...rows.map(r=>r[1]));return '<div class="card"><h3>'+esc(title)+'</h3><div class="bars" style="margin-top:10px">'+(rows.length?rows.map(([l,v,c])=>'<div class="bar"><span>'+esc(l)+'</span><span class="tr"><span style="width:'+(v/mx*100)+'%;'+(c?'background:'+c:'')+'"></span></span><em>'+v+'</em></div>').join(''):'<p class="muted">Nessun dato</p>')+'</div></div>'}
@@ -157,20 +161,25 @@ function renderSum(){const p=period(),s=stats(p);
   ms.push([cap(MESI[d.getMonth()])+' '+d.getFullYear(),eps.length,Object.keys(dm).filter(x=>x.startsWith(k)).length,iv2.length?of10(fmt1(iv2.reduce((a,b)=>a+b,0)/iv2.length)):'–',iv2.length?of10(Math.max(...iv2)):'–',eps.filter(e=>medsOf(e).length).length]);d=new Date(d.getFullYear(),d.getMonth()+1,1)}
  $('#monthTbl').innerHTML='<thead><tr><th>Mese</th><th class="n">Episodi</th><th class="n">Giorni</th><th class="n">Media</th><th class="n">Max</th><th class="n">Con farmaco</th></tr></thead><tbody>'+ms.reverse().map(r=>'<tr><td>'+esc(r[0])+'</td>'+r.slice(1).map(v=>'<td class="n">'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody>'}
 function renderExp(){const p=period();const ep=$('#ePeriod');ep.innerHTML=$('#preset').innerHTML;ep.value=$('#preset').value;
- const eps=EPS.filter(e=>inP(e,p)).sort(byKey);const nm=$('#oNote').value,note=nm==='col';const nums=noteNums(eps,nm);
+ const eps=EPS.filter(e=>inP(e,p)).sort(byKey);const nm=$('#oNote').value,note=nm==='col';const dm=diaryDays(eps,p,nm);const nums=noteNums(eps,dm);
  const cols=['Data e ora inizio cefalea','Sintomi che anticipano la cefalea','Intensità del dolore','Sede del dolore','Tipo di dolore*','Sintomi associati°','Interferenza con le attività','Assunzione di farmaci (quali?)','Data e ora fine dei sintomi'].concat(note?['Note']:[]);
  const pages=[];for(let i=0;i<eps.length;i+=9)pages.push(eps.slice(i,i+9));if(!pages.length)pages.push([]);
  $('#expMsg').textContent=eps.length+' episodi dal '+fD(p.from)+' al '+fD(p.to)+'.';
  $('#pages').innerHTML=pages.map((pg,i)=>'<div class="page"><h4>Diario della cefalea di '+esc(SET.nome||'…')+'</h4><div style="font-size:11px;margin-bottom:8px">Periodo '+fD(p.from)+' – '+fD(p.to)+(SET.dest?' · Per: '+esc(SET.dest):'')+'</div><table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
   [...Array(9)].map((_,k)=>{const e=pg[k];if(!e)return '<tr>'+cols.map(()=>'<td></td>').join('')+'</tr>';const r=rowText(e);
-   const cells=[r.inizio+(nums.has(e)?'\n→ Nota '+nums.get(e):''),r.prodromi,r.intensita==null?'':r.intensita+'/10'+(WB[r.intensita]?' – '+WB[r.intensita]:''),r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,r.fine].concat(note?[r.note]:[]);
-   return '<tr>'+cells.map(c=>'<td>'+esc(c).replace(/\n/g,'<br>')+'</td>').join('')+'</tr>'}).join('')+'</tbody></table><div class="pn">Pagina '+(i+1)+' della tabella</div></div>').join('')+(()=>{const ap=appendix(nums,nm==='none'?[]:perIn(p));return ap.length?'<div class="page"><h4>Note di accompagnamento</h4>'+ap.map(a=>'<p style="font-size:12px;margin:8px 0"><b>'+esc(a.title)+'</b><br>'+esc(a.text).replace(/\n/g,'<br>')+'</p>').join('')+'</div>':''})()}
-function appendix(nums,pers){const a=[...nums].filter(([e])=>!e.rifNota).map(([e,n])=>({k:e.start,title:'Nota '+n+' – episodio del '+fD(e.start.slice(0,10))+(e.start.length>10?' ore '+e.start.slice(11,16):'')+(e.intensita!=null?'  (intensità '+e.intensita+'/10)':''),text:e.note.trim()}))
- .concat(pers.filter(x=>x.testo).map(x=>({k:x.from+'T00',title:x.from===x.to?'Note del '+fD(x.from):'Periodo dal '+fD(x.from)+' al '+fD(x.to),text:x.testo})));return a.sort((x,y)=>x.k.localeCompare(y.k))}
-// Numera le note per il PDF. Gli episodi che rimandano al racconto del 1° episodio del giorno (rifNota)
-// prendono lo stesso numero e non vengono ripetuti in fondo.
-function noteNums(eps,mode){const m=new Map(),day={};if(mode==='end'){let n=0;for(const e of eps){const d=e.start.slice(0,10);
- if(e.rifNota){if(day[d])m.set(e,day[d])}else if(e.note&&e.note.trim()){m.set(e,++n);if(!day[d])day[d]=n}}}return m}
+   const cells=[r.inizio+(nums.has(e)?'\n> Diario '+nums.get(e):''),r.prodromi,r.intensita==null?'':r.intensita+'/10'+(WB[r.intensita]?' – '+WB[r.intensita]:''),r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,r.fine].concat(note?[r.note]:[]);
+   return '<tr>'+cells.map(c=>'<td>'+esc(c).replace(/\n/g,'<br>')+'</td>').join('')+'</tr>'}).join('')+'</tbody></table><div class="pn">Pagina '+(i+1)+' della tabella</div></div>').join('')+(()=>{const ap=appendix(eps,dm,nm,nm==='none'?[]:perIn(p));return ap.length?'<div class="page"><h4>Diario dei giorni e note</h4>'+ap.map(a=>'<p style="font-size:12px;margin:8px 0"><b>'+esc(a.title)+'</b><br>'+esc(a.text).replace(/\n/g,'<br>')+'</p>').join('')+'</div>':''})()}
+// Diario dei giorni per il PDF: ogni giorno con racconto (o con note sugli episodi) riceve un numero; le righe
+// della tabella rimandano al diario del loro giorno; in fondo ogni giorno compare una sola volta.
+function diaryDays(eps,p,mode){if(mode==='none')return new Map();const ds=new Set();for(const e of eps){const d=e.start.slice(0,10);if(DAYS.has(d)||(mode==='end'&&e.note&&e.note.trim()))ds.add(d)}
+ for(const d of DAYS.keys())if(d>=p.from&&d<=p.to)ds.add(d);const m=new Map();[...ds].sort().forEach((d,i)=>m.set(d,i+1));return m}
+function noteNums(eps,dm){const m=new Map();for(const e of eps){const n=dm.get(e.start.slice(0,10));if(n)m.set(e,n)}return m}
+function appendix(eps,dm,mode,pers){const a=[];for(const [d,n] of dm){const L=eps.filter(e=>e.start.slice(0,10)===d).sort(byKey);const o=DAYS.get(d);
+  let t=(L.length?dayEpsLine(d)+'\n\n':'')+(o?o.testo.trim():'');
+  if(mode==='end'){const ne=L.filter(e=>e.note&&e.note.trim());if(ne.length)t+=(o?'\n\n':'')+'Note sugli episodi:\n'+ne.map(e=>'– '+(startLbl(e).replace('ore ','')||'ora non indicata')+': '+e.note.trim()).join('\n')}
+  a.push({k:d+'T00',title:'Diario '+n+' – '+cap(pDate(d).toLocaleDateString('it-IT',{weekday:'long'}))+' '+fD(d),text:t.trim()})}
+ for(const x of pers)if(x.testo)a.push({k:x.from+'T01',title:x.from===x.to?'Note del '+fD(x.from):'Periodo dal '+fD(x.from)+' al '+fD(x.to),text:x.testo});
+ return a.sort((x,y)=>x.k.localeCompare(y.k))}
 function renderAll(){$('#ttl').textContent='Diario della cefalea'+(SET.nome?' di '+SET.nome:'');renderList();renderCal();renderSum();if($('#v-exp').classList.contains('on'))renderExp()}
 
 /* ---------- navigazione ---------- */
@@ -180,7 +189,7 @@ $('#prevM').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);r
 $('#nextM').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal()};
 $('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selDay=b.dataset.d===selDay?null:b.dataset.d;renderCal()});
 $('#dayList').addEventListener('click',e=>{const n=e.target.closest('[data-newday]');if(n)openForm(null,n.dataset.newday)});
-document.addEventListener('click',e=>{const m=e.target.closest('.more');if(m){const n=m.previousElementSibling,open=!n.classList.contains('open');n.classList.toggle('open',open);m.textContent=open?'Mostra meno':'Leggi di più';m.setAttribute('aria-expanded',open);return}
+document.addEventListener('click',e=>{const dh=e.target.closest('.ddh,[data-newdiary]');if(dh){openDay(dh.dataset.day||dh.dataset.newdiary);return}const m=e.target.closest('.more');if(m){const n=m.previousElementSibling,open=!n.classList.contains('open');n.classList.toggle('open',open);m.textContent=open?'Mostra meno':'Leggi di più';m.setAttribute('aria-expanded',open);return}
  const q=e.target.closest('.perh');if(q){const p=PER.find(x=>x.id===q.dataset.pid);if(p)openPer(p);return}const b=e.target.closest('.eph');if(b){const ep=EPS.find(x=>x.id===b.dataset.id);if(ep)openForm(ep)}});
 $('#preset').addEventListener('change',()=>{const c=$('#preset').value==='custom';$('#customDates').style.display=c?'grid':'none';if(c&&!$('#pFrom').value){$('#pFrom').value=addDays(today(),-89);$('#pTo').value=today()}renderSum()});
 ['#pFrom','#pTo'].forEach(s=>$(s).addEventListener('change',renderSum));
@@ -215,7 +224,7 @@ function openForm(e,day){editId=e?e.id:null;$('#fTitle').textContent=e?'Modifica
  for(const g of Object.keys(OPT)){const v=g==='interferenza'?[e.interferenza]:(e[g]||[]);$$('.chips[data-g='+g+'] .chip').forEach(b=>b.setAttribute('aria-pressed',v.includes(b.dataset.o)))}
  for(const k of ['sedeAltro','tipoAltro','prodromiAltro','associatiAltro','interfNote','note'])$('#'+k).value=e[k]||'';
  $('#meds').innerHTML='';(e.farmaci||[]).forEach(medRow);$('#noMed').checked=!!e.noMed;
- setN(e.intensita??null);$('#sheet').classList.add('on');$('#sheet').scrollTop=0;document.body.style.overflow='hidden'}
+ setN(e.intensita??null);updDlink();$('#sheet').classList.add('on');$('#sheet').scrollTop=0;document.body.style.overflow='hidden'}
 function closeForm(){$('#sheet').classList.remove('on');document.body.style.overflow=''}
 $('#fClose').onclick=closeForm;$('#newBtn').onclick=()=>openForm(null);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('on'))closeForm()});
@@ -228,13 +237,30 @@ function readForm(){const g=k=>$$('.chips[data-g='+k+'] .chip[aria-pressed=true]
   interferenza:g('interferenza')[0]||'',interfNote:$('#interfNote').value.trim(),farmaci,noMed:$('#noMed').checked&&!farmaci.length,note:$('#note').value.trim()}}
 $('#fSave').onclick=async()=>{const d=readForm();if(!d){toast('Indica almeno la data di inizio');$('#sD').focus();return}
  if(d.end&&d.end<d.start){toast('La fine è prima dell’inizio: controlla le date');return}
- const old=editId&&EPS.find(x=>x.id===editId);d.updated=new Date().toISOString();d.created=old?.created||d.updated;d.fonte=old?.fonte||'app';
+ const old=editId&&EPS.find(x=>x.id===editId);if(old){for(const k of Object.keys(old))if(!(k in d)&&k!=='id')d[k]=old[k]}d.updated=new Date().toISOString();d.created=old?.created||d.updated;d.fonte=old?.fonte||'app';
  const btn=$('#fSave');btn.disabled=true;btn.textContent='Salvataggio…';
  try{d.id=editId||uid();await putEp(d);closeForm();toast('Episodio salvato')}
  catch(err){toast('Non salvato: '+(err.message||'riprova'))}
  finally{btn.disabled=false;btn.textContent='Salva'}};
 let delArm=0;$('#fDel').onclick=async()=>{if(Date.now()-delArm>4000){delArm=Date.now();$('#fDel').textContent='Tocca ancora per eliminare';setTimeout(()=>$('#fDel').textContent='Elimina',4000);return}
  try{await rmEp(editId);closeForm();toast('Episodio eliminato')}catch(err){toast('Non eliminato: riprova')}$('#fDel').textContent='Elimina'};
+
+/* ---------- diario del giorno ---------- */
+function dayEpsLine(d){const L=EPS.filter(e=>e.start.slice(0,10)===d).sort(byKey);if(!L.length)return 'Nessun mal di testa registrato in questo giorno.';
+ return (L.length===1?'1 episodio: ':L.length+' episodi: ')+L.map(e=>(startLbl(e).replace('ore ','')||'ora non indicata')+(e.end&&e.end.length>10&&e.end.slice(0,10)===d?'–'+e.end.slice(11,16):'')+(e.intensita!=null?' ('+e.intensita+'/10)':'')).join(' · ')}
+function openDay(d){d=d||today();const o=DAYS.get(d);$('#dD').value=d;$('#dD').dataset.orig=o?d:'';$('#dTxt').value=o?o.testo:'';$('#dEps').textContent=dayEpsLine(d);
+ $('#dDel').style.display=o?'':'none';$('#dsheet').classList.add('on');$('#dsheet').scrollTop=0;document.body.style.overflow='hidden'}
+function closeDay(){$('#dsheet').classList.remove('on');if(!$('#sheet').classList.contains('on'))document.body.style.overflow='';updDlink()}
+$('#dClose').onclick=closeDay;$('#newDay').onclick=()=>openDay(today());
+$('#dD').addEventListener('change',()=>{const d=$('#dD').value;$('#dEps').textContent=d?dayEpsLine(d):'';if(!$('#dD').dataset.orig&&DAYS.has(d)){$('#dTxt').value=DAYS.get(d).testo;$('#dD').dataset.orig=d;$('#dDel').style.display=''}});
+$('#dSave').onclick=async()=>{const d=$('#dD').value,t=$('#dTxt').value.replace(/\s+$/,'');if(!d){toast('Indica il giorno');return}const orig=$('#dD').dataset.orig;const b=$('#dSave');b.disabled=true;
+ try{if(orig&&orig!==d){if(DAYS.has(d)){toast('Quel giorno ha già un diario: apri quello');b.disabled=false;return}await rmDay(orig)}
+  if(t.trim())await putDay(d,t);else if(DAYS.has(d))await rmDay(d);closeDay();toast('Diario salvato')}catch(err){toast('Non salvato: '+(err.message||'riprova'))}finally{b.disabled=false}};
+let ddelArm=0;$('#dDel').onclick=async()=>{if(Date.now()-ddelArm>4000){ddelArm=Date.now();$('#dDel').textContent='Tocca ancora per eliminare';setTimeout(()=>$('#dDel').textContent='Elimina',4000);return}
+ try{await rmDay($('#dD').dataset.orig||$('#dD').value);closeDay();toast('Diario eliminato')}catch(err){toast('Non eliminato: riprova')}$('#dDel').textContent='Elimina'};
+function updDlink(){const d=$('#sD').value;if(!d){$('#dlinkSub').textContent='';return}const has=DAYS.has(d);$('#dlinkSub').textContent=dayLbl(d)+' · '+(has?'già scritto':'non ancora scritto');$('#dlinkBtn').textContent=has?'Apri':'Scrivi'}
+$('#dlinkBtn').onclick=()=>openDay($('#sD').value||today());$('#sD').addEventListener('change',updDlink);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dsheet').classList.contains('on')){e.stopImmediatePropagation();closeDay()}},true);
 
 /* ---------- note di periodo ---------- */
 function openPer(p){editPid=p?p.id:null;$('#pTitle').textContent=p?'Modifica nota di periodo':'Nuova nota di periodo';$('#pDel').style.display=p?'':'none';
@@ -262,14 +288,14 @@ async function facePNGs(){const out=[];for(let k=0;k<6;k++){const svg=calFace(k*
 $('#pdfBtn').onclick=async()=>{const b=$('#pdfBtn');b.disabled=true;b.textContent='Preparo il PDF…';
  try{const J=await loadJsPDF();const p=period();const eps=EPS.filter(e=>inP(e,p)).sort(byKey);
   let faces=null;try{faces=await facePNGs()}catch(e){}
-  const doc=buildPDF(J,{faces,eps,from:p.from,to:p.to,nome:SET.nome,dest:SET.dest,summary:$('#oSum').checked,noteMode:$('#oNote').value,nums:noteNums(eps,$('#oNote').value),app:appendix(noteNums(eps,$('#oNote').value),$('#oNote').value==='none'?[]:perIn(p)),stats:stats(p),dayMap:dayMap(eps),today:today()});
+  const doc=buildPDF(J,{faces,eps,from:p.from,to:p.to,nome:SET.nome,dest:SET.dest,summary:$('#oSum').checked,noteMode:$('#oNote').value,...(()=>{const nm=$('#oNote').value,dm=diaryDays(eps,p,nm);return{nums:noteNums(eps,dm),app:appendix(eps,dm,nm,nm==='none'?[]:perIn(p))}})(),stats:stats(p),dayMap:dayMap(eps),today:today()});
   await save('Diario cefalea '+(SET.nome||'')+' '+p.from+' - '+p.to+'.pdf',doc.output('blob'),'application/pdf')}
  catch(err){toast('Non riesco a creare il PDF: '+(err&&err.message||'riprova'))}
  finally{b.disabled=false;b.textContent='Scarica PDF'}};
 $('#csvBtn').onclick=()=>{const p=period();const eps=EPS.filter(e=>inP(e,p)).sort(byKey);
- const H=['Inizio','Sintomi che anticipano','Intensità','Sede','Tipo','Sintomi associati','Interferenza','Farmaci','Fine','Durata (min)','Note'];
+ const H=['Inizio','Sintomi che anticipano','Intensità','Sede','Tipo','Sintomi associati','Interferenza','Farmaci','Fine','Durata (min)','Nota sull’episodio','Diario del giorno'];
  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const rows=eps.map(e=>{const r=rowText(e);return[e.start.replace('T',' ')+(e.fasciaInizio?' '+e.fasciaInizio:''),r.prodromi,r.intensita??'',r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,(e.end||'').replace('T',' ')+(e.fasciaFine?(e.end?' ':e.start.slice(0,10)+' ')+e.fasciaFine:''),durMin(e)??'',r.note].map(q).join(';')});
+ const rows=eps.map(e=>{const r=rowText(e);return[e.start.replace('T',' ')+(e.fasciaInizio?' '+e.fasciaInizio:''),r.prodromi,r.intensita??'',r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,(e.end||'').replace('T',' ')+(e.fasciaFine?(e.end?' ':e.start.slice(0,10)+' ')+e.fasciaFine:''),durMin(e)??'',r.note,(DAYS.get(e.start.slice(0,10))||{}).testo||''].map(q).join(';')});
  save('Diario cefalea '+p.from+' - '+p.to+'.csv','\ufeff'+[H.map(q).join(';'),...rows].join('\r\n'),'text/csv')};
 
 /*PDF-START*/
@@ -313,7 +339,7 @@ function buildPDF(JsPDF,o){
  const HH=13,minH=(BODY_END-TOP-HH)/9,LH=3.3;
  const tableHead=()=>{let x=M;doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setDrawColor(90);doc.setLineWidth(.3);
   for(const [l,w] of cols){doc.setFillColor(236,238,244);doc.rect(x,TOP,w,HH,'FD');const ls=doc.splitTextToSize(l,w-3);const y0=TOP+HH/2-(ls.length-1)*LH/2+1;ls.forEach((t,i)=>doc.text(t,x+w/2,y0+i*LH,{align:'center'}));x+=w}doc.setFont('helvetica','normal')};
- const prep=e=>{const r=rowText(e);const vals=[r.inizio+(nums.has(e)?'\n> Nota '+nums.get(e):''),r.prodromi,null,r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,r.fine].concat(NOTECOL?[r.note]:[]);doc.setFontSize(8);
+ const prep=e=>{const r=rowText(e);const vals=[r.inizio+(nums.has(e)?'\n> Diario '+nums.get(e):''),r.prodromi,null,r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,r.fine].concat(NOTECOL?[r.note]:[]);doc.setFontSize(8);
   const lines=vals.map((v,i)=>v==null?[]:doc.splitTextToSize(String(v),cols[i][1]-3));doc.setFontSize(6.3);const wb=e.intensita!=null&&WB[e.intensita]?doc.splitTextToSize(WB[e.intensita],cols[2][1]-2):[];doc.setFontSize(8);
   const h=Math.max(minH,...lines.map(l=>l.length*LH+4),12.5+wb.length*2.6);return{e,lines,wb,h}};
  const rows=o.eps.map(prep);const pages=[];let cur=[],used=0;
@@ -327,7 +353,7 @@ function buildPDF(JsPDF,o){
      else{doc.setFontSize(8);r.lines[i].forEach((t,k)=>doc.text(t,x+1.5,y+4.2+k*LH))}}
     x+=w}y+=r.h}
   foot()}
- const app=o.app||[];if(app.length){doc.addPage();head();doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Note di accompagnamento',M,TOP);let y=TOP+8;
+ const app=o.app||[];if(app.length){doc.addPage();head();doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Diario dei giorni e note',M,TOP);let y=TOP+8;
   for(const a of app){doc.setFont('helvetica','normal');doc.setFontSize(9.5);const t=doc.splitTextToSize(a.text,TW);const need=6+Math.min(t.length,3)*4.3;if(y+need>BODY_END){foot();doc.addPage();head();y=TOP}
    doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(a.title,M,y);y+=4.8;doc.setFont('helvetica','normal');
    for(const line of t){if(y>BODY_END){foot();doc.addPage();head();y=TOP}doc.text(line,M,y);y+=4.3}y+=3.5}
@@ -346,7 +372,7 @@ function dbFields(){const c=app.sync.cfg;return '<label class="f" for="cUrl">Ind
  '<label class="f" for="cEm" style="margin-top:8px">Email dell’utente Supabase</label><input type="text" inputmode="email" id="cEm" value="'+esc((c.session&&c.session.email)||'')+'" autocomplete="username">'+
  '<label class="f" for="cPw" style="margin-top:8px">Password dell’utente Supabase</label><input type="password" id="cPw" autocomplete="current-password">'}
 function renderSettings(){const c=app.sync.cfg,on=app.sync.loggedIn;
- $('#sBody').innerHTML=replaceBox()+'<fieldset><legend>Database e sincronizzazione</legend>'+
+ $('#sBody').innerHTML=replaceBox()+migrBox()+'<fieldset><legend>Database e sincronizzazione</legend>'+
   (on?'<p style="margin:0 0 4px">Collegato come <b>'+esc(c.session.email||'')+'</b></p><p class="muted" id="sStat" style="margin:0 0 10px">'+esc(app.status.msg||'')+'</p><div class="row"><button class="btn pri" id="sNow" type="button">Sincronizza ora</button><button class="btn" id="sOut" type="button">Scollega</button></div>'
   :'<p class="muted" style="margin:0 0 8px">Senza database il diario resta solo su questo dispositivo. Con il database lo trovi su iPhone e Mac (e sul telefono di chi usa lo stesso utente).</p>'+dbFields()+'<p class="muted" id="sErr" style="color:var(--danger)" hidden></p><button class="btn pri" id="sIn" type="button" style="margin-top:10px;width:100%">Accedi e sincronizza</button>')+
   '</fieldset><fieldset><legend>Dati</legend>'+
@@ -367,11 +393,13 @@ $('#ssheet').addEventListener('click',async e=>{const t=e.target.closest('button
   catch(ex){err.hidden=false;err.textContent=ex.message;t.disabled=false;t.textContent='Accedi e sincronizza'}}
  if(t.id==='sNow'){await runSync(true);renderSettings()}
  if(t.id==='sRepNo'){PENDING=null;renderSettings()}
+ if(t.id==='sMigBak'){const b=await app.store.exportBackup();await save('Diario cefalea - backup cifrato '+today()+'.json',JSON.stringify(b),'application/json')}
+ if(t.id==='sMigOk'){t.disabled=true;t.textContent='Converto…';try{const n=await runMigr();toast('Fatto: '+n+' giorni con il loro diario')}catch(ex){toast(ex.message)}renderSettings()}
  if(t.id==='sRepOk'){t.disabled=true;t.textContent='Sostituisco…';try{await runReplace()}catch(ex){toast(ex.message)}renderSettings()}
  if(t.id==='sUpd'){t.disabled=true;t.textContent='Controllo…';await checkUpdate();t.disabled=false;t.textContent='Cerca aggiornamenti'}
  if(t.id==='sScaleDel'){await app.store.remove('img:scale');SCALE=null;showScale();scheduleSync(500);renderSettings();toast('Immagine rimossa')}
  if(t.id==='sOut'){app.sync.signOut();app.status={state:'off',msg:''};renderStatus();renderSettings()}
- if(t.id==='sExp'){const data={app:'diario-cefalea',tipo:'dati-leggibili',esportato:new Date().toISOString(),impostazioni:{nome:SET.nome,dest:SET.dest},episodi:EPS.slice().sort(byKey),periodi:PER.slice().sort((a,b)=>a.from.localeCompare(b.from))};
+ if(t.id==='sExp'){const data={app:'diario-cefalea',tipo:'dati-leggibili',esportato:new Date().toISOString(),impostazioni:{nome:SET.nome,dest:SET.dest},episodi:EPS.slice().sort(byKey),periodi:PER.slice().sort((a,b)=>a.from.localeCompare(b.from)),giorni:[...DAYS.values()].sort((a,b)=>a.data.localeCompare(b.data)).map(o=>({data:o.data,testo:o.testo}))};
   await save('Diario cefalea - dati leggibili '+today()+'.json',JSON.stringify(data,null,1),'application/json')}
  if(t.id==='sBak'){const b=await app.store.exportBackup();await save('Diario cefalea - backup cifrato '+today()+'.json',JSON.stringify(b),'application/json')}
  if(t.id==='sLock'){try{await app.store.setKV('key',null)}catch(x){}app.store.lock();closeSettings();renderLock()}
@@ -389,6 +417,30 @@ let PENDING=null;
 // Un file con «sostituisci: import-pdf» rimpiazza gli episodi importati dal PDF; quelli inseriti a mano restano.
 function replaceBox(){if(!PENDING)return '';const old=EPS.filter(e=>e.fonte==='import-pdf').length;
  return '<div class="banner" style="margin:0 0 12px"><b>Sostituire i dati importati dal PDF?</b><br>Tolgo i '+old+' episodi importati in precedenza e li sostituisco con i '+PENDING.episodi.length+' del nuovo file (e le sue '+PENDING.periodi.length+' note di periodo). Gli episodi che hai registrato tu nell’app non vengono toccati; le modifiche fatte a mano su quelli importati andrebbero perse.<div class="row" style="margin-top:10px"><button class="btn pri" id="sRepOk" type="button">Sostituisci</button><button class="btn" id="sRepNo" type="button">Annulla</button></div></div>'}
+// Passaggio al diario del giorno: sposta i racconti importati dagli episodi al diario della loro giornata.
+// Nessun testo viene riscritto: viene solo spostato. Intensità, orari e altri campi non vengono toccati.
+const REFNOTE=/^(\d+° episodio del giorno: il racconto completo è nella nota del 1° episodio|Vedi nota del \d\d\.\d\d: il diario descrive insieme)/;
+// Il racconto importato sta sul primo episodio importato del giorno; gli altri episodi importati hanno un rimando
+// automatico (riconosciuto dal testo, anche se l'episodio è stato modificato). Note scritte a mano negli altri episodi restano lì.
+function migrPlan(){const first=new Map();for(const e of EPS.filter(e=>e.fonte==='import-pdf').sort(byKey)){const d=e.start.slice(0,10);if(!first.has(d))first.set(d,e.id)}
+ const move=[],clear=[];for(const e of EPS){const t=(e.note||'').trim();if(!t)continue;if(REFNOTE.test(t))clear.push(e);else if(e.fonte==='import-pdf'&&first.get(e.start.slice(0,10))===e.id)move.push(e)}
+ return{move,clear,pers:PER.filter(p=>p.from===p.to)}}
+function migrCands(){const m=migrPlan();return{a:m.move.length,b:m.clear.length,c:m.pers.length,tot:m.move.length+m.clear.length+m.pers.length}}
+function migrBox(){if(MIGR)return '';const m=migrCands();if(!m.tot)return '';
+ return '<div class="banner" style="margin:0 0 12px"><b>Passa al diario del giorno</b><br>'+
+  (m.a?'• i racconti di '+m.a+' episodi importati diventano il diario del loro giorno;<br>':'')+(m.b?'• tolgo '+m.b+' rimandi automatici «vedi la nota del 1° episodio»; le note che hai scritto tu sugli episodi restano dove sono;<br>':'')+(m.c?'• '+m.c+' note di periodo di un solo giorno diventano diari del giorno.<br>':'')+
+  'Il testo non viene modificato, viene solo spostato. Intensità, orari e tutto quello che hai aggiunto restano come sono. Gli episodi inseriti da te nell’app non vengono toccati.'+
+  '<div class="row" style="margin-top:10px"><button class="btn" id="sMigBak" type="button">1 · Salva un backup cifrato</button><button class="btn pri" id="sMigOk" type="button">2 · Converti</button></div></div>'}
+async function runMigr(){if(app.sync.loggedIn)await runSync(true);
+ const byDay=new Map(),add=(d,t)=>{if(!t||!t.trim())return;if(!byDay.has(d))byDay.set(d,[]);byDay.get(d).push(t)};
+ const putE=async e=>{const {id,...x}=e;await app.store.put('ep:'+id,x)};
+ const plan=migrPlan(),strip=e=>{const x={...e};delete x.rifNota;return x};
+ for(const e of plan.move.sort(byKey)){add(e.start.slice(0,10),e.note);await putE({...strip(e),note:''})}
+ for(const e of plan.clear){await putE({...strip(e),note:''})}
+ for(const e of EPS.filter(e=>e.rifNota&&!plan.clear.includes(e)&&!plan.move.includes(e)))await putE(strip(e));
+ for(const p of plan.pers){add(p.from,p.testo);await app.store.remove('per:'+p.id)}
+ for(const [d,ts] of byDay){const old=DAYS.get(d);await app.store.put('day:'+d,{testo:[old&&old.testo,...ts].filter(Boolean).join('\n\n'),updated:new Date().toISOString()})}
+ await app.store.put('cfg:migr',{diario:true});await loadAll();scheduleSync(300);return byDay.size}
 async function runReplace(){const data=PENDING;PENDING=null;const keep=new Set(data.episodi.map(e=>e.id));let n=0;
  for(const e of EPS.filter(e=>e.fonte==='import-pdf'&&!keep.has(e.id))){await app.store.remove('ep:'+e.id);n++}
  await importReadable({...data,sostituisci:undefined},true);toast('Sostituiti: '+n+' episodi tolti, '+data.episodi.length+' importati')}
@@ -397,6 +449,7 @@ async function importReadable(data,confirmed){if(data&&data.sostituisci==='impor
  let n=0;const tot=eps.length+pers.length;
  for(const e of eps){if(!validEp(e))continue;const {id,...x}=e;await app.store.put('ep:'+(id||uid()),x);n++;if(n%10===0)toast('Importo '+n+' di '+tot+'…')}
  for(const p of pers){if(!validPer(p))continue;const {id,...x}=p;await app.store.put('per:'+(id||uid()),x);n++}
+ for(const g of (Array.isArray(data.giorni)?data.giorni:[])){if(!g||!/^\d{4}-\d\d-\d\d$/.test(g.data)||typeof g.testo!=='string')continue;await app.store.put('day:'+g.data,{testo:g.testo,updated:new Date().toISOString()});n++}
  const imp=data.impostazioni||{};if(imp.nome||imp.dest){await app.store.put('cfg:main',{nome:imp.nome||SET.nome,dest:imp.dest||SET.dest})}
  await loadAll();scheduleSync(300);toast(DONE_IMPORT+' '+n+' elementi')}
 

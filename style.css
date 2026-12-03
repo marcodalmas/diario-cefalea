@@ -190,3 +190,14 @@ nav.bar,.foot{transform:translateY(var(--vvfix,0px))}
 .lx i{display:inline-block;width:16px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px;box-shadow:inset 0 0 0 1px var(--line)}
 .lx .lq{margin-right:5px;vertical-align:-3px}
 .ldot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--pri);margin-right:5px}
+
+/* diario del giorno */
+#dsheet{z-index:12}
+.dd{background:var(--card);border:1.5px solid var(--pri);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.ddh{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;padding:0;color:inherit;min-height:32px;font:800 16px Nunito,Inter,sans-serif}
+.ddh .ed{margin-left:auto;font:600 13px Inter,sans-serif;color:var(--pri)}
+.dd .nt{-webkit-line-clamp:4;border-left-color:var(--pri);color:var(--ink)}
+.ddnew{width:100%;margin-bottom:8px;border-style:dashed}
+.ep .nt{font-style:italic}
+.dlink{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
+.ddh:focus-visible{outline:3px solid var(--pri);outline-offset:2px;border-radius:8px}

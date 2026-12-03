@@ -30,7 +30,7 @@
 <section class="view on" id="v-diario"><div class="wrap">
   <div id="banner"></div>
   <button class="btn pri big" id="newBtn">+ Registra un mal di testa</button>
-  <button class="btn" id="newPer" style="width:100%;margin-top:8px">+ Nota di periodo (più giorni senza date precise)</button>
+  <div class="two" style="margin-top:8px"><button class="btn" id="newDay">+ Diario di oggi</button><button class="btn" id="newPer">+ Nota di periodo</button></div>
   <div class="kpis" id="kpiQuick"></div>
   <div id="list"><p class="muted">Caricamento del diario…</p></div>
 </div></section>
@@ -76,7 +76,7 @@
     <label class="f" style="margin-top:10px" for="ePeriod">Periodo</label>
     <select id="ePeriod"></select>
     <label class="check"><input type="checkbox" id="oSum" checked> Prima pagina con riepilogo e calendario</label>
-    <label class="f" for="oNote" style="margin-top:6px">Note di accompagnamento</label><select id="oNote"><option value="end" selected>In pagine dedicate in fondo, richiamate in tabella</option><option value="col">In una colonna della tabella</option><option value="none">Non includerle</option></select>
+    <label class="f" for="oNote" style="margin-top:6px">Diario dei giorni e note</label><select id="oNote"><option value="end" selected>Diario dei giorni e note degli episodi in fondo, richiamati in tabella</option><option value="col">Note degli episodi in colonna, diario dei giorni in fondo</option><option value="none">Non includere né diario né note</option></select>
     <div class="row" style="margin-top:8px">
       <button class="btn pri" id="pdfBtn" style="flex:1">Scarica PDF</button>
       <button class="btn" id="csvBtn">Scarica CSV</button>
@@ -131,18 +131,29 @@
       <div><label class="f" for="eT">Ora</label><input type="time" id="eT"></div>
       <select id="eF" aria-label="Momento della giornata della fine, se l’ora non è nota" style="grid-column:1/-1"><option value="">Momento della giornata…</option><option value="mattina">Mattina</option><option value="pomeriggio">Pomeriggio</option><option value="sera">Sera</option><option value="notte">Notte</option></select></div>
     </fieldset>
-    <fieldset><legend>Note</legend><textarea id="note" rows="6" placeholder="Tutto quello che può servire alla neurologa: cosa stava facendo, sonno, pasti, schermi, scuola, come è andata la giornata…"></textarea></fieldset>
+    <fieldset><legend>Nota su questo episodio</legend><textarea id="note" rows="3" placeholder="Facoltativa: dettagli di questa crisi (cosa l’ha preceduta, come è passata…). Il racconto della giornata va nel diario del giorno."></textarea>
+      <div class="dlink"><span><b>Diario del giorno</b><br><span class="muted" id="dlinkSub"></span></span><button class="btn" type="button" id="dlinkBtn">Apri</button></div></fieldset>
   </form>
   <div class="foot"><div class="in"><button class="btn del" id="fDel" type="button">Elimina</button><button class="btn pri" id="fSave" type="button">Salva</button></div></div>
 </div>
 <div class="sheet" id="psheet" role="dialog" aria-modal="true" aria-labelledby="pTitle">
   <header><div class="in"><h2 id="pTitle">Nota di periodo</h2><button class="btn" id="pClose">Chiudi</button></div></header>
   <form class="form" id="pform" novalidate>
-    <p class="muted">Per i periodi raccontati nel loro insieme: giorni senza mal di testa, episodi lievi non datati, terapie, malattie intercorrenti. Nel calendario questi giorni hanno il bordo tratteggiato.</p>
+    <p class="muted">Per i periodi di più giorni raccontati nel loro insieme: episodi lievi non datati, terapie, malattie intercorrenti. Per un giorno solo usa il diario del giorno.</p>
     <div class="two"><div><label class="f" for="pF">Dal</label><input type="date" id="pF"></div><div><label class="f" for="pT">Al</label><input type="date" id="pT"></div></div>
     <fieldset><legend>Testo</legend><textarea id="pTxt" rows="10"></textarea></fieldset>
   </form>
   <div class="foot"><div class="in"><button class="btn del" id="pDel" type="button">Elimina</button><button class="btn pri" id="pSave" type="button">Salva</button></div></div>
+</div>
+<div class="sheet" id="dsheet" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <header><div class="in"><h2 id="dTitle">Diario del giorno</h2><button class="btn" id="dClose">Chiudi</button></div></header>
+  <form class="form" id="dform" novalidate>
+    <p class="muted">Il racconto della giornata: come si è svegliato, scuola, pasti, attività, come sono andate le crisi, la sera. Si può scrivere anche nei giorni senza mal di testa.</p>
+    <label class="f" for="dD">Giorno</label><input type="date" id="dD">
+    <div id="dEps" class="muted" style="margin:8px 0 0;font-size:14px"></div>
+    <fieldset><legend>Racconto</legend><textarea id="dTxt" rows="14"></textarea></fieldset>
+  </form>
+  <div class="foot"><div class="in"><button class="btn del" id="dDel" type="button">Elimina</button><button class="btn pri" id="dSave" type="button">Salva</button></div></div>
 </div>
 <div class="sheet" id="ssheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
   <header><div class="in"><h2 id="sTitle">Impostazioni</h2><button class="btn" id="sClose">Chiudi</button></div></header>
