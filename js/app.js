@@ -79,9 +79,13 @@ function kpis(el,items){el.innerHTML=items.map(([v,l])=>'<div class="kpi"><b>'+e
 function epCard(e){const r=rowText(e),i=e.intensita,d=pDate(e.start.slice(0,10));
  const when=cap(d.toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}))+(e.start.length>10?' · '+e.start.slice(11,16):'');
  const dur=durMin(e);
- return '<button class="ep" data-id="'+esc(e.id)+'"><span class="badge" style="background:'+icol(i)+';color:'+iink(i)+'">'+(i==null?'–':'<span class="bn">'+i+'</span><span class="bd">/10</span>')+'</span><span><span class="t">'+esc(when)+(dur!=null?' <span class="muted">· '+esc(fDur(dur))+'</span>':e.ongoing?' <span class="muted">· in corso</span>':'')+'</span><span class="d" style="display:block">'+esc([r.sede,r.tipo].filter(Boolean).join(' · ')||'Sede e tipo non indicati')+'</span>'+
+ return '<div class="ep"><button class="eph" type="button" data-id="'+esc(e.id)+'" aria-label="Apri episodio del '+esc(when)+'"><span class="badge" style="background:'+icol(i)+';color:'+iink(i)+'">'+(i==null?'–':'<span class="bn">'+i+'</span><span class="bd">/10</span>')+'</span><span><span class="t">'+esc(when)+(dur!=null?' <span class="muted">· '+esc(fDur(dur))+'</span>':e.ongoing?' <span class="muted">· in corso</span>':'')+'</span><span class="d" style="display:block">'+esc([r.sede,r.tipo].filter(Boolean).join(' · ')||'Sede e tipo non indicati')+'</span>'+
  (medsOf(e).length?'<span class="tag med">'+esc(medsOf(e).map(m=>m.nome.trim()).join(', '))+'</span>':e.noMed?'<span class="tag">Nessun farmaco</span>':'')+
- (e.associati||[]).map(a=>'<span class="tag">'+esc(short(a))+'</span>').join('')+(e.note?'<span class="nt">'+esc(e.note)+'</span>':'')+'</span></button>'}
+ (e.associati||[]).map(a=>'<span class="tag">'+esc(short(a))+'</span>').join('')+'</span></button>'+noteBox(e.note)+'</div>'}
+const NOTE_SVG='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h7l3 3v10H3z" fill="currentColor" opacity=".18"/><path d="M3 1.5h7l3 3v10H3zM10 1.5v3h3M5.5 8h5M5.5 10.5h5M5.5 13h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+// Nota con «Leggi di più»: si espande qui, senza aprire la scheda.
+function noteBox(t){t=(t||'').trim();if(!t)return '';const long=t.length>110||t.split('\n').length>2;
+ return '<div class="ntw"><div class="nt">'+esc(t)+'</div>'+(long?'<button class="more" type="button" aria-expanded="false">Leggi di più</button>':'')+'</div>'}
 function renderList(){const L=sorted();
  const t=today(),p={from:addDays(t,-29),to:t},s=stats(p);
  const last=L[0]?Math.round((pDate(t)-pDate(L[0].start.slice(0,10)))/864e5):null;
@@ -91,7 +95,7 @@ function renderList(){const L=sorted();
  let h='',cur='';for(const it of items){const m=it.k.slice(0,7);if(m!==cur){cur=m;h+='<div class="month">'+cap(MESI[+m.slice(5)-1])+' '+m.slice(0,4)+'</div>'}h+=it.e?epCard(it.e):perCard(it.p)}
  $('#list').innerHTML=h}
 const perLabel=p=>p.from===p.to?'Note del '+fD(p.from):'Note del periodo '+fD(p.from)+' – '+fD(p.to);
-function perCard(p){return '<button class="per" data-pid="'+esc(p.id)+'"><b>'+esc(perLabel(p))+'</b><span class="nt" style="display:-webkit-box;margin-top:4px">'+esc(p.testo||'')+'</span></button>'}
+function perCard(p){return '<div class="per"><button class="perh" type="button" data-pid="'+esc(p.id)+'"><span class="ni">'+NOTE_SVG+'</span><b>'+esc(perLabel(p))+'</b><span class="ed">Modifica</span></button>'+noteBox(p.testo)+'</div>'}
 const perOn=d=>PER.filter(p=>d>=p.from&&d<=p.to);
 function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),d.getMonth(),1)}
  const y=calM.getFullYear(),mo=calM.getMonth();$('#calTitle').textContent=cap(MESI[mo])+' '+y;
@@ -101,13 +105,14 @@ function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),
  let hd=0,md=0;
  for(let d=1;d<=nd;d++){const k=y+'-'+pad(mo+1)+'-'+pad(d),o=dm[k];if(o){hd++;if(o.med)md++}
   const bg=o?icol(o.max??0):'var(--empty)',ink=o?iink(o.max):'var(--mut)';
-  h+='<button class="day'+(k===t?' today':'')+(!o&&perOn(k).length?' pd':'')+(k===selDay?' sel':'')+'" data-d="'+k+'" style="background:'+bg+';color:'+ink+'" aria-label="'+d+' '+MESI[mo]+(o?', intensità '+(o.max??'non indicata')+(o.med?', farmaco':''):', nessun mal di testa')+'">'+d+(o?'<small>'+(o.max==null?'·':o.max+'/10')+'</small>':'')+(o&&o.med?'<span class="pill"></span>':'')+'</button>'}
+  const hasNote=(o&&o.eps.some(e=>e.note&&e.note.trim()))||perOn(k).some(p=>p.testo&&p.testo.trim());
+  h+='<button class="day'+(k===t?' today':'')+(k===selDay?' sel':'')+'" data-d="'+k+'" style="background:'+bg+';color:'+ink+'" aria-label="'+d+' '+MESI[mo]+(o?', intensità '+(o.max==null?'non indicata':o.max+' su 10')+(o.med?', farmaco':''):', nessun mal di testa')+(hasNote?', con note':'')+'">'+d+(o?'<small>'+(o.max==null?'n.d.':o.max+'/10')+'</small>':'')+(o&&o.med?'<span class="pill"></span>':'')+(hasNote?'<span class="nic">'+NOTE_SVG+'</span>':'')+'</button>'}
  $('#cal').innerHTML=h;
  const past=k=>k<=t;const daysPassed=[...Array(nd)].map((_,i)=>y+'-'+pad(mo+1)+'-'+pad(i+1)).filter(past).length;
  kpis($('#calKpi'),[[hd,'giorni con mal di testa'],[Math.max(0,daysPassed-hd),'giorni senza'],[md,'giorni con farmaco']]);
  const L=selDay&&dm[selDay]?dm[selDay].eps:[];
  $('#dayList').innerHTML=selDay?'<div class="month">'+esc(cap(pDate(selDay).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})))+'</div>'+perOn(selDay).map(perCard).join('')+(L.length?L.map(epCard).join(''):'<p class="muted">Nessun mal di testa registrato. <button class="btn" data-newday="'+selDay+'">Registra in questo giorno</button></p>'):''}
-function legend(){let h='<span>Intensità:</span><i style="background:var(--empty)"></i><span style="margin-right:6px">nessuna</span>';for(const v of [1,3,5,7,9])h+='<i style="background:'+icol(v)+'" title="'+v+'"></i>';h+='<span>1 → 10</span><span style="margin-left:10px;display:inline-flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:50%;background:var(--pri);display:inline-block"></span>farmaco</span><span style="margin-left:10px;display:inline-flex;align-items:center;gap:4px"><i style="background:var(--empty);box-shadow:inset 0 0 0 2px var(--mut)"></i>nota di periodo</span>';$('#legend').innerHTML=h}
+function legend(){let h='<span>Intensità:</span><i style="background:var(--empty)"></i><span style="margin-right:6px">nessuna</span>';for(const v of [1,3,5,7,9])h+='<i style="background:'+icol(v)+'" title="'+v+'"></i>';h+='<span>1 → 10</span><span style="margin-left:10px;display:inline-flex;align-items:center;gap:4px"><span style="width:9px;height:9px;border-radius:50%;background:var(--pri);display:inline-block"></span>farmaco</span><span style="margin-left:10px;display:inline-flex;align-items:center;gap:4px"><i style="background:'+icol(0)+'"></i>intensità non indicata (n.d.)</span><span class="lnic" style="margin-left:10px;display:inline-flex;align-items:center;gap:4px">'+NOTE_SVG+'note</span>';$('#legend').innerHTML=h}
 function bars(title,rows,total){const mx=Math.max(1,...rows.map(r=>r[1]));return '<div class="card"><h3>'+esc(title)+'</h3><div class="bars" style="margin-top:10px">'+(rows.length?rows.map(([l,v,c])=>'<div class="bar"><span>'+esc(l)+'</span><span class="tr"><span style="width:'+(v/mx*100)+'%;'+(c?'background:'+c:'')+'"></span></span><em>'+v+'</em></div>').join(''):'<p class="muted">Nessun dato</p>')+'</div></div>'}
 function countBy(eps,fn){const m=new Map();for(const e of eps)for(const k of fn(e)){if(!k)continue;m.set(k,(m.get(k)||0)+1)}return [...m.entries()].sort((a,b)=>b[1]-a[1])}
 function renderSum(){const p=period(),s=stats(p);
@@ -146,7 +151,8 @@ $('#prevM').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);r
 $('#nextM').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderCal()};
 $('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;selDay=b.dataset.d===selDay?null:b.dataset.d;renderCal()});
 $('#dayList').addEventListener('click',e=>{const n=e.target.closest('[data-newday]');if(n)openForm(null,n.dataset.newday)});
-document.addEventListener('click',e=>{const q=e.target.closest('.per');if(q){const p=PER.find(x=>x.id===q.dataset.pid);if(p)openPer(p);return}const b=e.target.closest('.ep');if(b){const ep=EPS.find(x=>x.id===b.dataset.id);if(ep)openForm(ep)}});
+document.addEventListener('click',e=>{const m=e.target.closest('.more');if(m){const n=m.previousElementSibling,open=!n.classList.contains('open');n.classList.toggle('open',open);m.textContent=open?'Mostra meno':'Leggi di più';m.setAttribute('aria-expanded',open);return}
+ const q=e.target.closest('.perh');if(q){const p=PER.find(x=>x.id===q.dataset.pid);if(p)openPer(p);return}const b=e.target.closest('.eph');if(b){const ep=EPS.find(x=>x.id===b.dataset.id);if(ep)openForm(ep)}});
 $('#preset').addEventListener('change',()=>{const c=$('#preset').value==='custom';$('#customDates').style.display=c?'grid':'none';if(c&&!$('#pFrom').value){$('#pFrom').value=addDays(today(),-89);$('#pTo').value=today()}renderSum()});
 ['#pFrom','#pTo'].forEach(s=>$(s).addEventListener('change',renderSum));
 $('#ePeriod').addEventListener('change',()=>{$('#preset').value=$('#ePeriod').value;$('#preset').dispatchEvent(new Event('change'));if($('#preset').value==='custom')show('sum');else renderExp()});
