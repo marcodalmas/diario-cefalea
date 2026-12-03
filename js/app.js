@@ -27,6 +27,7 @@ const STOPS=[[0,[178,190,214]],[1,[255,225,120]],[4,[255,170,70]],[7,[226,70,55]
 const icol=i=>{if(i==null)return 'var(--empty)';let a=STOPS[0],b=STOPS[STOPS.length-1];for(let k=0;k<STOPS.length-1;k++)if(i>=STOPS[k][0]&&i<=STOPS[k+1][0]){a=STOPS[k];b=STOPS[k+1];break}const t=b[0]===a[0]?0:(i-a[0])/(b[0]-a[0]);return 'rgb('+a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*t)).join(',')+')'};
 const iink=i=>i!=null&&i>=6?'#fff':'#1b1f33';
 
+const APP_VERSION='1.0.6';
 let EPS=[], PER=[], editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -332,7 +333,7 @@ function renderSettings(){const c=app.sync.cfg,on=app.sync.loggedIn;
   '</fieldset><fieldset><legend>Scala del dolore</legend>'+(SCALE?'<img class="scthumb" src="'+esc(SCALE.src)+'" alt="Scala del dolore caricata"><p class="muted" style="margin:6px 0 8px">'+esc(SCALE.nome||'')+' · mostrata nella scheda dell’episodio, sopra i numeri.</p>':'<p class="muted" style="margin:0 0 8px">Carica l’immagine della scala che usi con la neurologa (per esempio quella scaricata dal sito Wong-Baker FACES per uso personale). Viene mostrata così com’è, resta cifrata sui tuoi dispositivi e nel tuo database e non viene pubblicata.</p>')+
   '<div class="row"><label class="btn" for="fScale" style="display:inline-flex;align-items:center">'+(SCALE?'Sostituisci immagine':'Carica la scala del dolore')+'</label><input type="file" id="fScale" accept="image/png,image/jpeg,image/webp" hidden>'+(SCALE?'<button class="btn del" id="sScaleDel" type="button">Rimuovi</button>':'')+'</div>'+
   '</fieldset><fieldset><legend>Questo dispositivo</legend><div class="row"><button class="btn" id="sLock" type="button">Blocca con la password</button><button class="btn del" id="sWipe" type="button">Cancella i dati da questo dispositivo</button></div>'+
-  '<p class="muted" style="margin:8px 0 0">«Cancella» toglie il diario solo da qui: resta nel database e sugli altri dispositivi.</p></fieldset>'}
+  '<p class="muted" style="margin:8px 0 0">«Cancella» toglie il diario solo da qui: resta nel database e sugli altri dispositivi.</p></fieldset>'+'<p class="muted" style="margin:18px 0 0;text-align:center">Versione '+APP_VERSION+'</p>'}
 $('#gear').onclick=openSettings;$('#sClose').onclick=closeSettings;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ssheet').classList.contains('on'))closeSettings()});
 $('#ssheet').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
