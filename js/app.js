@@ -33,7 +33,7 @@ const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=7?'#fff':'#1b1f33';
 const ZB=';box-shadow:inset 0 0 0 1.5px #c9ccd8';const zb=i=>i===0?ZB:'';
 
-const APP_VERSION='1.3.6';
+const APP_VERSION='1.3.7';
 let EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -137,7 +137,7 @@ function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),
  for(let d=1;d<=nd;d++){const k=y+'-'+pad(mo+1)+'-'+pad(d),o=dm[k];if(o){hd++;if(o.med)md++}
   const bg=o?icol(o.max):'var(--empty)',ink=o?iink(o.max):'var(--mut)';
   const hasNote=(o&&o.eps.some(e=>e.note&&e.note.trim()))||perOn(k).some(p=>p.testo&&p.testo.trim());
-  h+='<button class="day'+(o?' ep':'')+(k===t?' today':'')+(k===selDay?' sel':'')+'" data-d="'+k+'" style="background:'+bg+';color:'+ink+(o?zb(o.max):'')+'" aria-label="'+d+' '+MESI[mo]+(o?', intensità '+(o.max==null?'non indicata':o.max+' su 10')+(o.eps.length>1?', '+o.eps.length+' episodi':'')+(o.med?', farmaco':''):', nessun mal di testa')+(hasNote?', con note':'')+'">'+(o?'<span class="hd"><span class="dn">'+d+'</span><span class="xn">'+(o.eps.length>1?'×'+o.eps.length:'')+'</span><span class="pill">'+(o.med?PILL:'')+'</span></span><span class="bd">'+(o.max==null?'<span class="q" aria-hidden="true">?</span><span class="nd">n.d.</span>':'<span class="fc">'+calFace(o.max)+'</span><span class="iv">'+o.max+'<small>/10</small></span>')+'</span>':'<span class="dn">'+d+'</span>')+'</button>'}
+  h+='<button class="day'+(o?' ep':'')+(k===t?' today':'')+(k===selDay?' sel':'')+'" data-d="'+k+'" style="background:'+bg+';color:'+ink+(o?zb(o.max):'')+'" aria-label="'+d+' '+MESI[mo]+(o?', intensità '+(o.max==null?'non indicata':o.max+' su 10')+(o.eps.length>1?', '+o.eps.length+' episodi':'')+(o.med?', farmaco':''):', nessun mal di testa')+(hasNote?', con note':'')+'">'+(o?'<span class="hd"><span class="dn">'+d+'</span><span class="xn"></span><span class="pill">'+(o.med?PILL:'')+'</span></span><span class="bd">'+(o.max==null?'<span class="q" aria-hidden="true">?</span><span class="nd">n.d.</span>':'<span class="fc">'+calFace(o.max)+'</span><span class="iv">'+o.max+'<small>/10</small></span>')+'</span>':'<span class="dn">'+d+'</span>')+'</button>'}
  $('#cal').innerHTML=h;
  const past=k=>k<=t;const daysPassed=[...Array(nd)].map((_,i)=>y+'-'+pad(mo+1)+'-'+pad(i+1)).filter(past).length;
  kpis($('#calKpi'),[[hd,'giorni con mal di testa'],[Math.max(0,daysPassed-hd),'giorni senza'],[md,'giorni con farmaco']]);
@@ -145,7 +145,7 @@ function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),
  $('#dayList').innerHTML=selDay?'<div class="month">'+esc(cap(pDate(selDay).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})))+'</div>'+(DAYS.has(selDay)?dayCard(selDay,false):'<button class="btn ddnew" type="button" data-newdiary="'+selDay+'">+ Scrivi il diario di questo giorno</button>')+perOn(selDay).filter(p=>p.from!==p.to||!DAYS.has(selDay)).map(perCard).join('')+(L.length?L.slice().sort(byKey).map(epCard).join(''):'<p class="muted">Nessun mal di testa registrato. <button class="btn" data-newday="'+selDay+'">Registra in questo giorno</button></p>'):''}
 const LEG2=[['Nessun','male'],['Un po’','di male'],['Un po’ più','di male'],['Ancora','più male'],['Molto','più male'],['Il peggior','male']];
 function legend(){$('#legend').innerHTML='<div class="bkey">'+BANDS.map((b,k)=>'<div style="background:rgb('+b.c.join(',')+');color:'+iink(k*2)+zb(k*2)+'"><span class="bf">'+calFace(k*2)+'</span><b>'+b.l+'</b><small>'+LEG2[k].map(esc).join('<br>')+'</small></div>').join('')+'</div>'+
- '<div class="lx"><span><i style="background:var(--empty)"></i>nessun mal di testa</span><span><span class="lq">?</span>intensità non indicata (n.d.)</span><span><span class="ldot">'+PILL+'</span>farmaco assunto</span><span>×2, ×3 = episodi nello stesso giorno (intensità più alta)</span></div>'}
+ '<div class="lx"><span><i style="background:var(--empty)"></i>nessun mal di testa</span><span><span class="lq">?</span>intensità non indicata (n.d.)</span><span><span class="ldot">'+PILL+'</span>farmaco assunto</span><span>più episodi nello stesso giorno: vale l’intensità più alta</span></div>'}
 function bars(title,rows,total){const mx=Math.max(1,...rows.map(r=>r[1]));return '<div class="card"><h3>'+esc(title)+'</h3><div class="bars" style="margin-top:10px">'+(rows.length?rows.map(([l,v,c])=>'<div class="bar"><span>'+esc(l)+'</span><span class="tr"><span style="width:'+(v/mx*100)+'%;'+(c?'background:'+c:'')+'"></span></span><em>'+v+'</em></div>').join(''):'<p class="muted">Nessun dato</p>')+'</div></div>'}
 function countBy(eps,fn){const m=new Map();for(const e of eps)for(const k of fn(e)){if(!k)continue;m.set(k,(m.get(k)||0)+1)}return [...m.entries()].sort((a,b)=>b[1]-a[1])}
 function renderSum(){const p=period(),s=stats(p);
@@ -315,7 +315,7 @@ function buildPDF(JsPDF,o){
   doc.text('*Tipo: gravativo, pulsante.   °Sintomi associati: vertigine, vomito, fonofobia, fotofobia.   Resoconto compilato dalla famiglia il '+fD(o.today)+'.',M,197.5);doc.setTextColor(20)};
  const KEY_TOP=BODY_END-16;
  // Legenda dei calendari in fondo a ogni pagina di riepilogo: 6 fasce con faccina e dicitura del foglio della clinica.
- const keyFoot=()=>{let y=KEY_TOP;doc.setFontSize(7.5);doc.setTextColor(70);doc.text('Ogni casella colorata è un giorno con mal di testa; il numero è l\'intensità massima del giorno (×2 = due episodi). La capsula indica che ha assunto un farmaco; grigio = intensità non indicata.',M,y);
+ const keyFoot=()=>{let y=KEY_TOP;doc.setFontSize(7.5);doc.setTextColor(70);doc.text('Ogni casella colorata è un giorno con mal di testa; il numero è l\'intensità massima del giorno (con più episodi vale il più forte). La capsula indica che ha assunto un farmaco; grigio = intensità non indicata.',M,y);
   const lw=30,fw=o.faces?6.4:0;BANDS.forEach((b,k)=>{const x=M+k*(lw+2);doc.setFillColor(b.c[0],b.c[1],b.c[2]);doc.roundedRect(x,y+2.5,lw,9,1.2,1.2,k===0?(doc.setDrawColor(201,204,216),doc.setLineWidth(.3),'FD'):'F');if(o.faces)doc.addImage(o.faces[k],'PNG',x+1.2,y+3.8,fw,fw);const tx=x+fw+(lw-fw)/2;doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(k>=4?255:30);doc.text(b.l,tx,y+6.3,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(5.3);doc.text(b.t.replace('’',"'").toUpperCase(),tx,y+9.4,{align:'center'})});
   doc.setTextColor(20);foot()};
  let first=true;
@@ -333,7 +333,7 @@ function buildPDF(JsPDF,o){
    for(let dd=1;dd<=nd;dd++){const pos=st+dd-1,cx=x+(pos%7)*cw,cy=y+6+Math.floor(pos/7)*ch;const key=yy+'-'+pad(mo+1)+'-'+pad(dd);const ob=o.dayMap[key];const inside=key>=o.from&&key<=o.to;
     if(ob){const c=RGB(ob.max);doc.setFillColor(c[0],c[1],c[2])}else doc.setFillColor(inside?240:250,inside?241:250,inside?246:250);
     doc.roundedRect(cx+.4,cy+.4,cw-.8,ch-.8,1,1,ob&&ob.max===0?(doc.setDrawColor(201,204,216),doc.setLineWidth(.3),'FD'):'F');const dark=ob&&ob.max!=null&&ob.max>=7;doc.setTextColor(dark?255:(inside?40:170));
-    doc.setFontSize(6);doc.text(String(dd),cx+1.4,cy+3);if(ob&&ob.eps.length>1){doc.setFontSize(6);doc.text('×'+ob.eps.length,cx+cw/2+0.3,cy+3,{align:'center'})}if(ob){doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setFontSize(ob.max==null?8:7);doc.text(ob.max==null?'·':ob.max+'/10',cx+cw-1.2,cy+ch-1.4,{align:'right'});doc.setFont('helvetica','normal')}
+    doc.setFontSize(6);doc.text(String(dd),cx+1.4,cy+3);if(ob){doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setFontSize(ob.max==null?8:7);doc.text(ob.max==null?'·':ob.max+'/10',cx+cw-1.2,cy+ch-1.4,{align:'right'});doc.setFont('helvetica','normal')}
     if(ob&&ob.max!=null&&o.faces)doc.addImage(o.faces[bandOf(ob.max)],'PNG',cx+0.9,cy+ch-5,4.2,4.2);if(ob&&ob.med){if(o.faces&&o.faces.pill)doc.addImage(ob.max!=null&&ob.max>=7?o.faces.pillW:o.faces.pill,'PNG',cx+cw-3.5,cy+0.95,2.5,2.5);else{doc.setFillColor(53,64,168);doc.circle(cx+cw-1.8,cy+1.8,0.9,'F')}}doc.setTextColor(20)}
    col++}
     keyFoot();first=false}
