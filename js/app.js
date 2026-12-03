@@ -38,7 +38,10 @@ async function rmEp(id){await app.store.remove('ep:'+id);EPS=EPS.filter(e=>e.id!
 async function putPer(d){const {id,...x}=d;await app.store.put('per:'+id,x);PER=PER.filter(e=>e.id!==id).concat([d]);changed()}
 async function rmPer(id){await app.store.remove('per:'+id);PER=PER.filter(e=>e.id!==id);changed()}
 function changed(){renderAll();scheduleSync(1500)}
-async function loadAll(){const st=await app.store.loadState();EPS=[...st.eps.values()].filter(validEp);PER=[...st.pers.values()].filter(validPer);
+let SCALE=null; // immagine della scala del dolore caricata dall'utente (data URL), mai modificata
+$('#scaleImg').addEventListener('click',()=>{const z=document.createElement('div');z.className='zoomv';z.setAttribute('role','dialog');z.setAttribute('aria-label','Scala del dolore ingrandita');z.innerHTML='<img alt="Scala del dolore">';z.firstChild.src=$('#scaleImg').src;z.onclick=()=>z.remove();document.body.append(z)});
+function showScale(){const f=$('#scaleFig');if(SCALE&&SCALE.src){$('#scaleImg').src=SCALE.src;f.hidden=false}else{f.hidden=true;$('#scaleImg').removeAttribute('src')}}
+async function loadAll(){const st=await app.store.loadState();SCALE=(st.img&&st.img.scale)||null;showScale();EPS=[...st.eps.values()].filter(validEp);PER=[...st.pers.values()].filter(validPer);
  SET.nome=st.cfg.nome??SET.nome;SET.dest=st.cfg.dest??SET.dest;if(document.activeElement!==$('#sName'))$('#sName').value=SET.nome;if(document.activeElement!==$('#sDest'))$('#sDest').value=SET.dest;renderAll()}
 const short=s=>s.replace(/ \(.*\)$/,'').replace(/ –.*$/,'');
 
@@ -165,12 +168,8 @@ const sel={};
 function buildChips(){$$('.chips[data-g]').forEach(c=>{const g=c.dataset.g;c.innerHTML=OPT[g].map(o=>'<button type="button" class="chip" aria-pressed="false" data-o="'+esc(o)+'">'+esc(o)+'</button>').join('')})}
 buildChips();
 $('#nrs').innerHTML=[...Array(11)].map((_,i)=>'<button type="button" class="n" data-n="'+i+'" aria-pressed="false" style="background:'+icol(i)+';color:'+iink(i)+'">'+i+'</button>').join('');
-function faceSvg(i){const m=Math.round(i/2);const mouth=['M18 33 Q27 42 36 33','M18 34 Q27 40 36 34','M19 35 L35 35','M19 37 Q27 32 35 37','M18 38 Q27 30 36 38','M17 39 Q27 29 37 39'][m];
- const brows=m>=3?'<path d="M14 15 l8 3 M40 15 l-8 3" stroke="#1b1f33" stroke-width="2" stroke-linecap="round"/>':'';
- const tears=m>=5?'<path d="M17 26 q-2 5 1 6 q3-1 1-6z" fill="#5aa9e6"/>':'';
- return '<svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="25" fill="'+icol(i)+'" stroke="#1b1f33" stroke-width="2"/>'+brows+'<circle cx="19" cy="22" r="3" fill="#1b1f33"/><circle cx="35" cy="22" r="3" fill="#1b1f33"/>'+tears+'<path d="'+mouth+'" fill="none" stroke="#1b1f33" stroke-width="2.5" stroke-linecap="round"/></svg>'}
 function setN(i){sel.intensita=i;$$('#nrs .n').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===i));
- $('#face').innerHTML=i==null?'<span class="muted">Tocca un numero da 0 (nessun dolore) a 10 (il peggior male).</span>':faceSvg(i)+'<div><b>'+i+'/10</b><div class="muted">'+esc(WB[i]||WB[i-1]+' / '+WB[i+1])+'</div></div>'}
+ $('#face').innerHTML=i==null?'<span class="muted">Tocca un numero da 0 (nessun dolore) a 10 (il peggior male).</span>':'<div><b>'+i+'/10</b><div class="muted">'+esc(WB[i]||WB[i-1]+' / '+WB[i+1])+'</div></div>'}
 $('#nrs').addEventListener('click',e=>{const b=e.target.closest('.n');if(b)setN(+b.dataset.n===sel.intensita?null:+b.dataset.n)});
 $('#form').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const g=b.parentElement.dataset.g;const on=b.getAttribute('aria-pressed')!=='true';
  if(g==='interferenza'||(g==='prodromi'&&b.dataset.o==='Nessuno')||(g==='prodromi'&&on))b.parentElement.querySelectorAll('.chip').forEach(x=>{if(g==='interferenza'||(b.dataset.o==='Nessuno'?x!==b:x.dataset.o==='Nessuno'))x.setAttribute('aria-pressed','false')});
@@ -322,6 +321,8 @@ function renderSettings(){const c=app.sync.cfg,on=app.sync.loggedIn;
   '<button class="btn" id="sExp" type="button">Esporta dati leggibili</button></div>'+
   '<div class="row" style="margin-top:8px"><button class="btn" id="sBak" type="button">Salva backup cifrato</button><label class="btn" for="fBak" style="display:inline-flex;align-items:center">Ripristina backup</label><input type="file" id="fBak" accept=".json,application/json" hidden></div>'+
   '<p class="muted" style="margin:8px 0 0">Il backup cifrato si apre solo con la password dell’archivio. I dati leggibili e il CSV invece non sono cifrati: conservali con cura.</p>'+
+  '</fieldset><fieldset><legend>Scala del dolore</legend>'+(SCALE?'<img class="scthumb" src="'+esc(SCALE.src)+'" alt="Scala del dolore caricata"><p class="muted" style="margin:6px 0 8px">'+esc(SCALE.nome||'')+' · mostrata nella scheda dell’episodio, sopra i numeri.</p>':'<p class="muted" style="margin:0 0 8px">Carica l’immagine della scala che usi con la neurologa (per esempio quella scaricata dal sito Wong-Baker FACES per uso personale). Viene mostrata così com’è, resta cifrata sui tuoi dispositivi e nel tuo database e non viene pubblicata.</p>')+
+  '<div class="row"><label class="btn" for="fScale" style="display:inline-flex;align-items:center">'+(SCALE?'Sostituisci immagine':'Carica la scala del dolore')+'</label><input type="file" id="fScale" accept="image/png,image/jpeg,image/webp" hidden>'+(SCALE?'<button class="btn del" id="sScaleDel" type="button">Rimuovi</button>':'')+'</div>'+
   '</fieldset><fieldset><legend>Questo dispositivo</legend><div class="row"><button class="btn" id="sLock" type="button">Blocca con la password</button><button class="btn del" id="sWipe" type="button">Cancella i dati da questo dispositivo</button></div>'+
   '<p class="muted" style="margin:8px 0 0">«Cancella» toglie il diario solo da qui: resta nel database e sugli altri dispositivi.</p></fieldset>'}
 $('#gear').onclick=openSettings;$('#sClose').onclick=closeSettings;
@@ -331,6 +332,7 @@ $('#ssheet').addEventListener('click',async e=>{const t=e.target.closest('button
   try{app.sync.setServer($('#cUrl').value,$('#cKey').value);await app.sync.signIn($('#cEm').value.trim(),$('#cPw').value);await runSync(true);renderSettings();toast('Database collegato')}
   catch(ex){err.hidden=false;err.textContent=ex.message;t.disabled=false;t.textContent='Accedi e sincronizza'}}
  if(t.id==='sNow'){await runSync(true);renderSettings()}
+ if(t.id==='sScaleDel'){await app.store.remove('img:scale');SCALE=null;showScale();scheduleSync(500);renderSettings();toast('Immagine rimossa')}
  if(t.id==='sOut'){app.sync.signOut();app.status={state:'off',msg:''};renderStatus();renderSettings()}
  if(t.id==='sExp'){const data={app:'diario-cefalea',tipo:'dati-leggibili',esportato:new Date().toISOString(),impostazioni:{nome:SET.nome,dest:SET.dest},episodi:EPS.slice().sort((a,b)=>a.start.localeCompare(b.start)),periodi:PER.slice().sort((a,b)=>a.from.localeCompare(b.from))};
   await save('Diario cefalea - dati leggibili '+today()+'.json',JSON.stringify(data,null,1),'application/json')}
@@ -339,6 +341,7 @@ $('#ssheet').addEventListener('click',async e=>{const t=e.target.closest('button
  if(t.id==='sWipe'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='Tocca ancora: cancello da questo dispositivo';setTimeout(()=>{t.dataset.arm='';t.textContent='Cancella i dati da questo dispositivo'},5000);return}
   app.sync.signOut();await app.store.wipe();location.reload()}});
 $('#ssheet').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+ if(e.target.id==='fScale'){try{await loadScale(f)}catch(ex){toast(ex.message)}e.target.value='';renderSettings();return}
  try{const data=JSON.parse(await f.text());
   if(e.target.id==='fImp')await importReadable(data);
   if(e.target.id==='fBak'){const n=await app.store.importBackup(data,null);await loadAll();scheduleSync(300);toast(n+' elementi ripristinati')}}
@@ -352,6 +355,11 @@ async function importReadable(data){const eps=Array.isArray(data.episodi)?data.e
  for(const p of pers){if(!validPer(p))continue;const {id,...x}=p;await app.store.put('per:'+(id||uid()),x);n++}
  const imp=data.impostazioni||{};if(imp.nome||imp.dest){await app.store.put('cfg:main',{nome:imp.nome||SET.nome,dest:imp.dest||SET.dest})}
  await loadAll();scheduleSync(300);toast(DONE_IMPORT+' '+n+' elementi')}
+
+// Il file viene salvato byte per byte: nessun ritaglio, ridimensionamento o colore.
+async function loadScale(f){if(!/^image\/(png|jpeg|webp)$/.test(f.type))throw new Error('Scegli un’immagine PNG, JPEG o WebP');if(f.size>3*1024*1024)throw new Error('Immagine troppo grande (massimo 3 MB)');
+ const src=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(new Error('Immagine non leggibile'));r.readAsDataURL(f)});
+ SCALE={src,nome:f.name,caricata:new Date().toISOString()};await app.store.put('img:scale',SCALE);showScale();scheduleSync(500);toast('Scala del dolore caricata')}
 
 /* ---------- sincronizzazione ---------- */
 let syncTimer=null,syncing=false,syncAgain=false;

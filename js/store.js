@@ -161,6 +161,7 @@ export class Store {
       if (kind === 'ep') state.eps.set(id, { ...obj, id });
       else if (kind === 'per') state.pers.set(id, { ...obj, id });
       else if (kind === 'cfg') state.cfg = { ...state.cfg, ...obj };
+      else if (kind === 'img') state.img = { ...(state.img || {}), [id]: obj };
     }
     return state;
   }

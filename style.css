@@ -86,7 +86,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 fieldset{border:0;padding:0;margin:22px 0 0}
 legend{font:800 17px Nunito,sans-serif;margin-bottom:8px;padding:0}
 label.f{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
-input[type=date],input[type=time],input[type=text],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font-size:16px}
+input[type=date],input[type=time],input[type=text],input[type=url],input[type=password],select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font-size:16px}
 textarea{min-height:80px;resize:vertical}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -137,3 +137,12 @@ textarea{min-height:80px;resize:vertical}
 .badge{gap:0}.badge .bn{font-size:21px;line-height:1}.badge .bd{font-size:11px;font-weight:700;opacity:.85;margin-left:1px;align-self:end;padding-bottom:16px}
 .badge{display:flex;align-items:center;justify-content:center}
 @media(max-width:600px){.ep .ntw{margin-left:0}}
+
+.scale{margin:0 0 12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
+.scale img{display:block;width:100%;height:auto}
+.scale figcaption{font-size:13px;color:#5d6380;margin-top:6px;text-align:center}
+.scthumb{display:block;width:100%;max-width:420px;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px}
+.scale img{cursor:zoom-in}
+.zoomv{position:fixed;inset:0;z-index:40;background:rgb(0 0 0/.85);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+.zoomv img{max-width:100%;max-height:100%;background:#fff;border-radius:8px}
+@media(max-width:600px) and (orientation:portrait){.zoomv img{max-width:none;max-height:none;width:calc(100vh - 40px);height:auto;flex:none;transform:rotate(90deg)}}
