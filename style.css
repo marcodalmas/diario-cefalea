@@ -148,14 +148,11 @@ textarea{min-height:80px;resize:vertical}
 
 /* calendario: giorno in alto a sinistra, faccina e intensità al centro */
 .cal .day{aspect-ratio:1/1.22;gap:2px}
-.cal .day:has(.fc),.cal .day:has(.q){padding-top:13px}
-.cal .day:has(.fc) .dn,.cal .day:has(.q) .dn{position:absolute;top:4px;left:6px;font-size:11px;font-weight:700}
 .cal .day .fc{width:24px;height:24px;display:block}.cal .day .fc svg{width:100%;height:100%;display:block}
 .cal .day .iv{font:800 15px/1 Nunito,Inter,sans-serif}.cal .day .iv small{font-size:9px;font-weight:700;opacity:.85}
 .cal .day .nd{font:700 10.5px/1 Inter,sans-serif;opacity:.9}
 .cal .day .q{width:24px;height:24px;border-radius:50%;border:2px dashed currentColor;opacity:.7;display:grid;place-items:center;font:800 12px Nunito,sans-serif}
 .lq{width:16px;height:16px;border-radius:50%;border:1.5px dashed var(--mut);display:inline-grid;place-items:center;font-size:10px;font-weight:800}
-@media(max-width:380px){.cal .day .fc,.cal .day .q{width:20px;height:20px}.cal .day .iv{font-size:13px}}
 
 .shint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:var(--soft);border:1px dashed var(--mut);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;color:var(--mut)}
 .shint label{flex:none;display:inline-flex;align-items:center}
@@ -163,13 +160,9 @@ textarea{min-height:80px;resize:vertical}
 /* calendario leggibile a ogni larghezza: il contenuto cresce con la casella */
 .cal{max-width:640px;margin-inline:auto}
 .cal .day{container-type:inline-size}
-.cal .day:has(.fc),.cal .day:has(.q){padding-top:clamp(13px,22cqw,30px)}
-.cal .day:has(.fc) .dn,.cal .day:has(.q) .dn{font-size:clamp(11px,17cqw,18px);top:clamp(4px,6cqw,9px);left:clamp(6px,8cqw,12px)}
-.cal .day .fc,.cal .day .q{width:clamp(20px,44cqw,48px);height:clamp(20px,44cqw,48px)}
 .cal .day .q{font-size:clamp(12px,20cqw,22px)}
 .cal .day .iv{font-size:clamp(13px,26cqw,28px)}.cal .day .iv small{font-size:clamp(9px,14cqw,14px)}
 .cal .day .nd{font-size:clamp(10.5px,15cqw,15px)}
-.cal .day .pill{width:clamp(9px,12cqw,14px);height:clamp(9px,12cqw,14px);top:clamp(4px,6cqw,9px);right:clamp(4px,6cqw,9px)}
 .cal .day.none .dn,.cal .day:not(:has(.fc)):not(:has(.q)){font-size:clamp(14px,20cqw,20px)}
 .cal .wd{font-size:clamp(12px,1.6vw,14px)}
 
@@ -189,7 +182,7 @@ nav.bar,.foot{transform:translateY(var(--vvfix,0px))}
 .lx{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);margin:10px auto 0;max-width:640px;align-items:center}
 .lx i{display:inline-block;width:16px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px;box-shadow:inset 0 0 0 1px var(--line)}
 .lx .lq{margin-right:5px;vertical-align:-3px}
-.ldot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--pri);margin-right:5px}
+.ldot{display:inline-block;width:18px;height:18px;margin-right:4px;vertical-align:-4px;color:var(--ink)}.ldot svg{display:block;width:100%;height:100%}
 
 /* diario del giorno */
 #dsheet{z-index:12}
@@ -203,3 +196,20 @@ nav.bar,.foot{transform:translateY(var(--vvfix,0px))}
 .ddh:focus-visible{outline:3px solid var(--pri);outline-offset:2px;border-radius:8px}
 /* separazione tra calendario e legenda */
 #legend{max-width:640px;margin:16px auto 0;padding-top:14px;border-top:1px solid var(--line)}
+
+/* casella con episodio: riga in alto (giorno ×N · farmaco) + corpo centrato (faccina e intensità) */
+.cal .day.ep{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-items:stretch;justify-items:stretch;overflow:hidden;min-height:0;padding:7% 6% 8%}
+.cal .day.ep .hd{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:0;min-width:0;line-height:1}
+.cal .day.ep .dn{position:static;justify-self:start;text-align:left;font-weight:700;font-size:clamp(9px,16cqw,14px);white-space:nowrap;line-height:1}
+.cal .day.ep .xn{justify-self:center;margin:0;font-weight:700;font-size:clamp(9px,16cqw,14px);letter-spacing:-.02em;opacity:.9;text-align:center;white-space:nowrap}
+.cal .day.ep .pill{position:static;justify-self:end;width:clamp(11px,19cqw,17px);aspect-ratio:1;height:auto;margin:-1px 0;background:none;border:0;border-radius:0}
+.cal .day.ep .pill svg{display:block;width:100%;height:100%}
+.cal .day.ep .pill:empty{height:0}
+.cal .day.ep .bd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(1px,4cqw,5px);min-height:0}
+.cal .day.ep .fc,.cal .day.ep .q{width:clamp(20px,50cqw,48px);height:clamp(20px,50cqw,48px);flex:none}
+.cal .day.ep .iv{font-size:clamp(13px,31cqw,28px);line-height:1}
+.cal .day.ep .iv small{font-size:.55em}
+.cal .day.ep .nd{font-size:clamp(10.5px,18cqw,15px);line-height:1}
+.cal .day.ep .q{font-size:clamp(11px,22cqw,22px)}
+
+@media(max-width:480px){.cal{gap:3px}}
