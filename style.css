@@ -156,3 +156,19 @@ textarea{min-height:80px;resize:vertical}
 .cal .day .q{width:24px;height:24px;border-radius:50%;border:2px dashed currentColor;opacity:.7;display:grid;place-items:center;font:800 12px Nunito,sans-serif}
 .lq{width:16px;height:16px;border-radius:50%;border:1.5px dashed var(--mut);display:inline-grid;place-items:center;font-size:10px;font-weight:800}
 @media(max-width:380px){.cal .day .fc,.cal .day .q{width:20px;height:20px}.cal .day .iv{font-size:13px}}
+
+.shint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:var(--soft);border:1px dashed var(--mut);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;color:var(--mut)}
+.shint label{flex:none;display:inline-flex;align-items:center}
+.scale{max-width:640px}
+/* calendario leggibile a ogni larghezza: il contenuto cresce con la casella */
+.cal{max-width:640px;margin-inline:auto}
+.cal .day{container-type:inline-size}
+.cal .day:has(.fc),.cal .day:has(.q){padding-top:clamp(13px,22cqw,30px)}
+.cal .day:has(.fc) .dn,.cal .day:has(.q) .dn{font-size:clamp(11px,17cqw,18px);top:clamp(4px,6cqw,9px);left:clamp(6px,8cqw,12px)}
+.cal .day .fc,.cal .day .q{width:clamp(20px,44cqw,48px);height:clamp(20px,44cqw,48px)}
+.cal .day .q{font-size:clamp(12px,20cqw,22px)}
+.cal .day .iv{font-size:clamp(13px,26cqw,28px)}.cal .day .iv small{font-size:clamp(9px,14cqw,14px)}
+.cal .day .nd{font-size:clamp(10.5px,15cqw,15px)}
+.cal .day .pill{width:clamp(9px,12cqw,14px);height:clamp(9px,12cqw,14px);top:clamp(4px,6cqw,9px);right:clamp(4px,6cqw,9px)}
+.cal .day.none .dn,.cal .day:not(:has(.fc)):not(:has(.q)){font-size:clamp(14px,20cqw,20px)}
+.cal .wd{font-size:clamp(12px,1.6vw,14px)}

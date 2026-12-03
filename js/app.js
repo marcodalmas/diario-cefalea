@@ -40,7 +40,8 @@ async function rmPer(id){await app.store.remove('per:'+id);PER=PER.filter(e=>e.i
 function changed(){renderAll();scheduleSync(1500)}
 let SCALE=null; // immagine della scala del dolore caricata dall'utente (data URL), mai modificata
 $('#scaleImg').addEventListener('click',()=>{const z=document.createElement('div');z.className='zoomv';z.setAttribute('role','dialog');z.setAttribute('aria-label','Scala del dolore ingrandita');z.innerHTML='<img alt="Scala del dolore">';z.firstChild.src=$('#scaleImg').src;z.onclick=()=>z.remove();document.body.append(z)});
-function showScale(){const f=$('#scaleFig');if(SCALE&&SCALE.src){$('#scaleImg').src=SCALE.src;f.hidden=false}else{f.hidden=true;$('#scaleImg').removeAttribute('src')}}
+function showScale(){const f=$('#scaleFig'),on=!!(SCALE&&SCALE.src);if(on){$('#scaleImg').src=SCALE.src;f.hidden=false}else{f.hidden=true;$('#scaleImg').removeAttribute('src')}$('#scaleHint').hidden=on}
+$('#fScale2').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(f){try{await loadScale(f)}catch(ex){toast(ex.message)}}e.target.value=''});
 async function loadAll(){const st=await app.store.loadState();SCALE=(st.img&&st.img.scale)||null;showScale();EPS=[...st.eps.values()].filter(validEp);PER=[...st.pers.values()].filter(validPer);
  SET.nome=st.cfg.nome??SET.nome;SET.dest=st.cfg.dest??SET.dest;if(document.activeElement!==$('#sName'))$('#sName').value=SET.nome;if(document.activeElement!==$('#sDest'))$('#sDest').value=SET.dest;renderAll()}
 const short=s=>s.replace(/ \(.*\)$/,'').replace(/ –.*$/,'');
