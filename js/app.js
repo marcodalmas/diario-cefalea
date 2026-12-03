@@ -27,7 +27,7 @@ const STOPS=[[0,[178,190,214]],[1,[255,225,120]],[4,[255,170,70]],[7,[226,70,55]
 const icol=i=>{if(i==null)return 'var(--empty)';let a=STOPS[0],b=STOPS[STOPS.length-1];for(let k=0;k<STOPS.length-1;k++)if(i>=STOPS[k][0]&&i<=STOPS[k+1][0]){a=STOPS[k];b=STOPS[k+1];break}const t=b[0]===a[0]?0:(i-a[0])/(b[0]-a[0]);return 'rgb('+a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*t)).join(',')+')'};
 const iink=i=>i!=null&&i>=6?'#fff':'#1b1f33';
 
-const APP_VERSION='1.1.0';
+const APP_VERSION='1.1.1';
 let EPS=[], PER=[], editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -52,7 +52,7 @@ const medsOf=e=>(e.farmaci||[]).filter(m=>m&&m.nome&&m.nome.trim());
 const durMin=e=>{if(!e.end||!e.start||e.start.length<16||e.end.length<16)return null;const a=new Date(e.start),b=new Date(e.end);const m=(b-a)/6e4;return m>=0?m:null};
 const fDur=m=>m==null?'':m<60?Math.round(m)+' min':Math.floor(m/60)+' h'+(Math.round(m%60)?' '+Math.round(m%60)+' min':'');
 const daysOf=e=>{const s=e.start.slice(0,10);let en=(e.end||e.start).slice(0,10);if(en<s)en=s;const out=[s];let d=s;for(let k=0;k<6&&d<en;k++){d=addDays(d,1);out.push(d)}return out};
-const FH={notte:'03:00',mattina:'09:00',pomeriggio:'15:00',sera:'20:00'};
+const FH={notte:'03:00','tutto il giorno':'06:00',mattina:'09:00',pomeriggio:'15:00',sera:'20:00'};
 // Chiave d'ordine: ora esatta se c'è, altrimenti il momento della giornata.
 const epKey=e=>e.start.length>10?e.start:e.start.slice(0,10)+'T'+(FH[e.fasciaInizio]||'00:00')+':';
 const byKey=(a,b)=>epKey(a).localeCompare(epKey(b));
@@ -136,7 +136,7 @@ function countBy(eps,fn){const m=new Map();for(const e of eps)for(const k of fn(
 function renderSum(){const p=period(),s=stats(p);
  kpis($('#sumKpi'),[[s.n,'episodi'],[s.hd+' / '+s.nd,'giorni con mal di testa'],[of10(fmt1(s.avg)),'intensità media (max '+of10(s.max)+')'],[s.withMed,'episodi con farmaco'],[s.dur==null?'–':fDur(s.dur),'durata media']]);
  const iv=[...Array(11)].map((_,i)=>[i+'/10',s.eps.filter(e=>e.intensita===i).length,icol(i)]).filter(r=>r[1]||true);
- const fasce=[['Notte 0–6',0,6],['Mattina 6–12',6,12],['Pomeriggio 12–18',12,18],['Sera 18–24',18,24]].map(([l,a,b])=>[l,s.eps.filter(e=>{const k=epKey(e);if(k.slice(11,16)==='00:00'&&e.start.length<11)return false;const h=+k.slice(11,13);return h>=a&&h<b}).length]);
+ const fasce=[['Notte 0–6',0,6],['Mattina 6–12',6,12],['Pomeriggio 12–18',12,18],['Sera 18–24',18,24]].map(([l,a,b])=>[l,s.eps.filter(e=>{const k=epKey(e);if(e.start.length<11&&(!FH[e.fasciaInizio]||e.fasciaInizio==='tutto il giorno'))return false;const h=+k.slice(11,13);return h>=a&&h<b}).length]);
  const meds=countBy(s.eps,e=>medsOf(e).map(m=>cap(m.nome.trim().toLowerCase())));
  const nomed=s.eps.filter(e=>!medsOf(e).length).length;
  $('#sumBlocks').innerHTML=bars('Intensità (0–10)',iv)+bars('Ora di inizio',fasce)+
