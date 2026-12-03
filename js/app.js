@@ -31,7 +31,7 @@ const rgbOf=i=>i==null?ND:BANDS[bandOf(i)].c;
 const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=5?'#fff':'#1b1f33';
 
-const APP_VERSION='1.2.0';
+const APP_VERSION='1.2.1';
 let EPS=[], PER=[], editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -98,12 +98,15 @@ function epCard(e){const r=rowText(e),i=e.intensita,d=pDate(e.start.slice(0,10))
  (medsOf(e).length?'<span class="tag med">'+esc(medsOf(e).map(m=>m.nome.trim()).join(', '))+'</span>':e.noMed?'<span class="tag">Nessun farmaco</span>':'')+
  (e.associati||[]).map(a=>'<span class="tag">'+esc(short(a))+'</span>').join('')+'</span></button>'+noteBox(e.note)+'</div>'}
 // Faccine del calendario: disegno nostro (non Wong-Baker), una ogni due livelli; 0 ride a bocca aperta.
-function calFace(i){const m=Math.round(i/2);
- const mouth=m===0?'<path d="M15 30 H39 Q37 44 27 44 Q17 44 15 30 Z" fill="currentColor"/>':'<path d="'+['','M18 33 Q27 40 36 33','M18 35 L36 35','M18 37 Q27 31 36 37','M17 38 Q27 29 37 38','M16 39 Q27 28 38 39'][m]+'" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>';
- const brows=m>=3?'<path d="M12 '+(m>=4?16:15)+' L21 '+(m>=4?11:13)+' M42 '+(m>=4?16:15)+' L33 '+(m>=4?11:13)+'" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>':'';
- const eyes=m>=5?'<path d="M15 22 Q19 19 23 22 M31 22 Q35 19 39 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>':'<circle cx="19" cy="20" r="3.2" fill="currentColor"/><circle cx="35" cy="20" r="3.2" fill="currentColor"/>';
- const tears=m>=5?'<path d="M17 26 q-3 6 0 8 q3 -2 0 -8z" fill="currentColor" opacity=".8"/><path d="M37 26 q-3 6 0 8 q3 -2 0 -8z" fill="currentColor" opacity=".8"/>':'';
- return '<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="23.5" fill="none" stroke="currentColor" stroke-width="2.8"/>'+brows+eyes+tears+mouth+'</svg>'}
+function calFace(i){const m=Math.round(i/2),C='currentColor',S=(d,w)=>'<path d="'+d+'" fill="none" stroke="'+C+'" stroke-width="'+(w||3)+'" stroke-linecap="round" stroke-linejoin="round"/>',F=d=>'<path d="'+d+'" fill="'+C+'"/>';
+ let x='';
+ if(m===0)x='<circle cx="19" cy="20" r="3.2" fill="'+C+'"/><circle cx="35" cy="20" r="3.2" fill="'+C+'"/>'+F('M15 30 H39 Q37 44 27 44 Q17 44 15 30 Z');
+ if(m===1)x='<circle cx="19" cy="20" r="3.2" fill="'+C+'"/><circle cx="35" cy="20" r="3.2" fill="'+C+'"/>'+S('M18 33 Q27 40 36 33',3.2);
+ if(m===2)x='<circle cx="19" cy="20" r="3.2" fill="'+C+'"/><circle cx="35" cy="20" r="3.2" fill="'+C+'"/>'+S('M18 35 L36 35',3.2);
+ if(m===3)x=S('M13 15 L21 13 M41 15 L33 13')+'<circle cx="19" cy="21" r="3.2" fill="'+C+'"/><circle cx="35" cy="21" r="3.2" fill="'+C+'"/>'+S('M18 38 Q27 31 36 38',3.2);
+ if(m===4)x=S('M14 16 L22 20.5 L14 25 M40 16 L32 20.5 L40 25',3)+F('M16 41 Q27 28 38 41 Z');
+ if(m===5)x=S('M12 15 L21 11 M42 15 L33 11')+S('M14 22 Q18.5 18 23 22 M31 22 Q35.5 18 40 22')+F('M16 27 q-3.5 6 0 8.5 q3.5 -2.5 0 -8.5z')+F('M38 27 q-3.5 6 0 8.5 q3.5 -2.5 0 -8.5z')+F('M18 43 Q27 28 36 43 Q27 39 18 43 Z');
+ return '<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="23.5" fill="none" stroke="'+C+'" stroke-width="2.8"/>'+x+'</svg>'}
 const NOTE_SVG='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5h7l3 3v10H3z" fill="currentColor" opacity=".18"/><path d="M3 1.5h7l3 3v10H3zM10 1.5v3h3M5.5 8h5M5.5 10.5h5M5.5 13h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 // Nota con «Leggi di più»: si espande qui, senza aprire la scheda.
 function noteBox(t){t=(t||'').trim();if(!t)return '';const long=t.length>110||t.split('\n').length>2;
@@ -253,9 +256,13 @@ function loadJsPDF(){if(window.jspdf)return Promise.resolve(window.jspdf.jsPDF);
 async function save(filename,data,type){const blob=data instanceof Blob?data:new Blob([data],{type});const file=new File([blob],filename,{type:blob.type||type});
  if(navigator.canShare&&navigator.canShare({files:[file]})&&matchMedia('(pointer: coarse)').matches){try{await navigator.share({files:[file]})}catch(e){}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+// Le faccine diventano immagini per il PDF (jsPDF non disegna SVG).
+async function facePNGs(){const out=[];for(let k=0;k<6;k++){const svg=calFace(k*2).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" color="'+(k>=3?'#ffffff':'#1b1f33')+'" ');
+ const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();const c=document.createElement('canvas');c.width=c.height=120;c.getContext('2d').drawImage(img,0,0,120,120);out.push(c.toDataURL('image/png'))}return out}
 $('#pdfBtn').onclick=async()=>{const b=$('#pdfBtn');b.disabled=true;b.textContent='Preparo il PDF…';
  try{const J=await loadJsPDF();const p=period();const eps=EPS.filter(e=>inP(e,p)).sort(byKey);
-  const doc=buildPDF(J,{eps,from:p.from,to:p.to,nome:SET.nome,dest:SET.dest,summary:$('#oSum').checked,noteMode:$('#oNote').value,nums:noteNums(eps,$('#oNote').value),app:appendix(noteNums(eps,$('#oNote').value),$('#oNote').value==='none'?[]:perIn(p)),stats:stats(p),dayMap:dayMap(eps),today:today()});
+  let faces=null;try{faces=await facePNGs()}catch(e){}
+  const doc=buildPDF(J,{faces,eps,from:p.from,to:p.to,nome:SET.nome,dest:SET.dest,summary:$('#oSum').checked,noteMode:$('#oNote').value,nums:noteNums(eps,$('#oNote').value),app:appendix(noteNums(eps,$('#oNote').value),$('#oNote').value==='none'?[]:perIn(p)),stats:stats(p),dayMap:dayMap(eps),today:today()});
   await save('Diario cefalea '+(SET.nome||'')+' '+p.from+' - '+p.to+'.pdf',doc.output('blob'),'application/pdf')}
  catch(err){toast('Non riesco a creare il PDF: '+(err&&err.message||'riprova'))}
  finally{b.disabled=false;b.textContent='Scarica PDF'}};
@@ -276,6 +283,11 @@ function buildPDF(JsPDF,o){
  const foot=()=>{doc.setFontSize(7.5);doc.setTextColor(60);
   doc.text('Intensità: scala NRS 0–10 (0 = nessun dolore, 10 = massimo dolore provato). Wong-Baker: 0 nessun male · 2 un po\' di male · 4 un po\' più di male · 6 ancora più male · 8 molto più male · 10 il peggior male.',M,193);
   doc.text('*Tipo: gravativo, pulsante.   °Sintomi associati: vertigine, vomito, fonofobia, fotofobia.   Resoconto compilato dalla famiglia il '+fD(o.today)+'.',M,197.5);doc.setTextColor(20)};
+ const KEY_TOP=BODY_END-16;
+ // Legenda dei calendari in fondo a ogni pagina di riepilogo: 6 fasce con faccina e dicitura del foglio della clinica.
+ const keyFoot=()=>{let y=KEY_TOP;doc.setFontSize(7.5);doc.setTextColor(70);doc.text('Ogni casella colorata è un giorno con mal di testa; il numero è l\'intensità massima del giorno (×2 = due episodi). Il pallino blu indica che ha assunto un farmaco; grigio = intensità non indicata.',M,y);
+  const lw=30,fw=o.faces?6.4:0;BANDS.forEach((b,k)=>{const x=M+k*(lw+2);doc.setFillColor(b.c[0],b.c[1],b.c[2]);doc.roundedRect(x,y+2.5,lw,9,1.2,1.2,'F');if(o.faces)doc.addImage(o.faces[k],'PNG',x+1.2,y+3.8,fw,fw);const tx=x+fw+(lw-fw)/2;doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(k>=3?255:30);doc.text(b.l,tx,y+6.3,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(5.3);doc.text(b.t.replace('’',"'").toUpperCase(),tx,y+9.4,{align:'center'})});
+  doc.setTextColor(20);foot()};
  let first=true;
  if(o.summary){head();const s=o.stats;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Riepilogo del periodo',M,TOP);
   const k=[[String(s.n),'episodi'],[s.hd+' / '+s.nd,'giorni con mal di testa'],[of10(fmt1(s.avg)),'intensità media'],[of10(s.max),'intensità massima'],[String(s.withMed),'episodi con farmaco'],[s.dur==null?'–':fDur(s.dur),'durata media']];
@@ -283,8 +295,8 @@ function buildPDF(JsPDF,o){
   const meds=new Map();for(const e of o.eps)for(const m of medsOf(e)){const n=cap(m.nome.trim().toLowerCase());meds.set(n,(meds.get(n)||0)+1)}
   doc.setFontSize(8.5);doc.text('Farmaci assunti: '+(meds.size?[...meds].map(([n,c])=>n+' ('+c+' '+(c===1?'volta':'volte')+')').join(', '):'nessuno'),M,TOP+26);
   const months=[];let d=pDate(o.from);d=new Date(d.getFullYear(),d.getMonth(),1);while(d<=pDate(o.to)){months.push(new Date(d));d=new Date(d.getFullYear(),d.getMonth()+1,1)}
-  const cw=11.6,ch=7.2,bw=7*cw,gap=(TW-3*bw)/2;let y=TOP+32,col=0;
-  for(const md of months){if(col===3){col=0;y+=ch*7+12}if(y+ch*7+8>BODY_END){foot();doc.addPage();head();y=TOP;col=0}
+  const cw=11.6,ch=9,bw=7*cw,gap=(TW-3*bw)/2;let y=TOP+32,col=0;
+  for(const md of months){if(col===3){col=0;y+=ch*7+12}if(y+ch*7+8>KEY_TOP){keyFoot();doc.addPage();head();y=TOP;col=0}
    const x=M+col*(bw+gap),yy=md.getFullYear(),mo=md.getMonth();doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(cap(MESI[mo])+' '+yy,x,y);
    doc.setFont('helvetica','normal');doc.setFontSize(7);['Lu','Ma','Me','Gi','Ve','Sa','Do'].forEach((w,i)=>doc.text(w,x+i*cw+cw/2,y+4.5,{align:'center'}));
    const st=(new Date(yy,mo,1).getDay()+6)%7,nd=new Date(yy,mo+1,0).getDate();
@@ -292,12 +304,9 @@ function buildPDF(JsPDF,o){
     if(ob){const c=RGB(ob.max);doc.setFillColor(c[0],c[1],c[2])}else doc.setFillColor(inside?240:250,inside?241:250,inside?246:250);
     doc.roundedRect(cx+.4,cy+.4,cw-.8,ch-.8,1,1,'F');const dark=ob&&ob.max!=null&&ob.max>=5;doc.setTextColor(dark?255:(inside?40:170));
     doc.setFontSize(6.5);doc.text(String(dd)+(ob&&ob.eps.length>1?' ×'+ob.eps.length:''),cx+1.4,cy+3);if(ob){doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setFontSize(ob.max==null?8:7);doc.text(ob.max==null?'·':ob.max+'/10',cx+cw-1.2,cy+ch-1.4,{align:'right'});doc.setFont('helvetica','normal')}
-    if(ob&&ob.med){doc.setFillColor(53,64,168);doc.circle(cx+1.9,cy+ch-2,1,'F')}doc.setTextColor(20)}
+    if(ob&&ob.max!=null&&o.faces)doc.addImage(o.faces[bandOf(ob.max)],'PNG',cx+0.9,cy+ch-5,4.2,4.2);if(ob&&ob.med){doc.setFillColor(53,64,168);doc.circle(cx+cw-1.8,cy+1.8,0.9,'F')}doc.setTextColor(20)}
    col++}
-  y+=ch*7+10;if(y>BODY_END-6){}else{doc.setFontSize(7.5);doc.setTextColor(70);doc.text('Ogni casella colorata è un giorno con mal di testa; il numero è l\'intensità massima del giorno (×2 = due episodi). Il pallino blu indica che ha assunto un farmaco; grigio = intensità non indicata.',M,Math.min(y,BODY_END));
-   if(y+12<BODY_END){const lw=24;BANDS.forEach((b,k)=>{const x=M+k*(lw+2);doc.setFillColor(b.c[0],b.c[1],b.c[2]);doc.roundedRect(x,y+3,lw,8,1.2,1.2,'F');doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(k>=3?255:30);doc.text(b.l,x+lw/2,y+6.4,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(5.6);doc.text(b.t.replace('’',"'").toUpperCase(),x+lw/2,y+9.4,{align:'center'})});}
-   doc.setTextColor(20)}
-  foot();first=false}
+    keyFoot();first=false}
  const NOTECOL=o.noteMode==='col',nums=o.nums||new Map();
  const cols=NOTECOL?[['Data e ora inizio cefalea',25],['Sintomi che anticipano la cefalea',27],['Intensità del dolore',20],['Sede del dolore',26],['Tipo di dolore*',19],['Sintomi associati°',27],['Interferenza con le attività',28],['Assunzione di farmaci (quali?)',41],['Data e ora fine dei sintomi',25],['Note',39]]
   :[['Data e ora inizio cefalea',28],['Sintomi che anticipano la cefalea',32],['Intensità del dolore',23],['Sede del dolore',30],['Tipo di dolore*',24],['Sintomi associati°',32],['Interferenza con le attività',32],['Assunzione di farmaci (quali?)',46],['Data e ora fine dei sintomi',30]];
