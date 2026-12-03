@@ -33,7 +33,7 @@ const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=7?'#fff':'#1b1f33';
 const ZB=';box-shadow:inset 0 0 0 1.5px #c9ccd8';const zb=i=>i===0?ZB:'';
 
-const APP_VERSION='1.3.4';
+const APP_VERSION='1.3.5';
 let EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -183,7 +183,7 @@ function appendix(eps,dm,mode,pers){const a=[];for(const [d,n] of dm){const L=ep
   a.push({k:d+'T00',title:'Diario '+n+' – '+cap(pDate(d).toLocaleDateString('it-IT',{weekday:'long'}))+' '+fD(d),text:t.trim()})}
  for(const x of pers)if(x.testo)a.push({k:x.from+'T01',title:x.from===x.to?'Note del '+fD(x.from):'Periodo dal '+fD(x.from)+' al '+fD(x.to),text:x.testo});
  return a.sort((x,y)=>x.k.localeCompare(y.k))}
-function renderAll(){$('#ttl').textContent='Diario della cefalea'+(SET.nome?' di '+SET.nome:'');renderList();renderCal();renderSum();if($('#v-exp').classList.contains('on'))renderExp()}
+function renderAll(){$('#ttl').textContent='Diario delle cefalee';renderList();renderCal();renderSum();if($('#v-exp').classList.contains('on'))renderExp()}
 
 /* ---------- navigazione ---------- */
 function show(v){$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));$$('nav.bar button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));if(v==='exp')renderExp();if(v==='sum')renderSum();window.scrollTo(0,0)}
@@ -484,7 +484,7 @@ function renderStatus(){const d=$('#syncdot');if(!d)return;const s=app.sync.logg
 
 /* ---------- avvio: creazione, collegamento e sblocco ---------- */
 function gate(html){const g=$('#gate');g.innerHTML='<div class="gin">'+html+'</div>';g.hidden=false;$('#appRoot').hidden=true}
-function renderWelcome(){gate('<h1>Diario della cefalea</h1><p class="muted">Gli episodi sono cifrati su questo dispositivo con una password che scegli tu, e sincronizzati sul tuo database Supabase.</p>'+
+function renderWelcome(){gate('<h1>Diario delle cefalee</h1><p class="muted">Gli episodi sono cifrati su questo dispositivo con una password che scegli tu, e sincronizzati sul tuo database Supabase.</p>'+
  '<button class="btn pri big" id="gNew">Inizia su questo dispositivo</button><button class="btn big" id="gJoin" style="margin-top:10px">Ho già il diario su un altro dispositivo</button>');
  $('#gNew').onclick=renderCreate;$('#gJoin').onclick=renderJoin}
 function renderCreate(){gate('<h1>Crea l’archivio</h1><p class="muted">La password cifra il diario. Ti verrà chiesta solo la prima volta su ogni dispositivo: salvala nel Portachiavi iCloud o nel tuo gestore password, perché <b>senza password i dati non si recuperano</b>.</p>'+
@@ -504,7 +504,7 @@ function renderJoin(){gate('<h1>Collega questo dispositivo</h1><p class="muted">
    const rm=await app.sync.remoteMeta();if(!rm)throw new Error('Nel database non c’è ancora un diario: crealo prima sul primo dispositivo e collegalo al database.');
    await app.store.adoptMeta(rm,$('#vp').value);await app.sync.run(app.store);await enter();toast('Dispositivo collegato')}
   catch(ex){er.hidden=false;er.textContent=ex.message;b.disabled=false;b.textContent='Collega'}}}
-function renderLock(){gate('<h1>Diario della cefalea</h1><form id="gf" novalidate><label class="f" for="lp">Password dell’archivio</label><input type="password" id="lp" autocomplete="current-password">'+
+function renderLock(){gate('<h1>Diario delle cefalee</h1><form id="gf" novalidate><label class="f" for="lp">Password dell’archivio</label><input type="password" id="lp" autocomplete="current-password">'+
  '<p class="err" id="gErr" hidden></p><button class="btn pri big" style="margin-top:14px">Apri</button></form>');
  $('#gf').onsubmit=async e=>{e.preventDefault();try{await app.store.unlock($('#lp').value);await enter()}catch(ex){$('#gErr').hidden=false;$('#gErr').textContent=ex.message}}}
 async function enter(){$('#gate').hidden=true;$('#gate').innerHTML='';$('#appRoot').hidden=false;await loadAll();renderStatus();scheduleSync(300)}
