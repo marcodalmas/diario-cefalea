@@ -33,7 +33,7 @@ const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=7?'#fff':'#1b1f33';
 const ZB=';box-shadow:inset 0 0 0 1.5px #c9ccd8';const zb=i=>i===0?ZB:'';
 
-const APP_VERSION='1.4.0';
+const APP_VERSION='1.5.0';
 let EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -58,7 +58,7 @@ async function cropFaces(src){const img=new Image();img.src=src;await img.decode
  if(segs.length!==6)return null;
  const rowDark=(j,a,b)=>{for(let i=a;i<b;i++)if(dark(i,j))return true;return false};
  const out=[];for(const [a,b] of segs){let ya=mid,yb=mid;if(!rowDark(mid,a,b))return null;while(ya>0&&rowDark(ya-1,a,b))ya--;while(yb<h-1&&rowDark(yb+1,a,b))yb++;
-  const bw=b-a,bh=yb-ya+1;if(Math.abs(bw-bh)>bw*.15)return null;const pad=Math.round(bw*.02),S=160,k=c2=>c2/sc;
+  const bw=b-a,bh=yb-ya+1;if(Math.abs(bw-bh)>bw*.15)return null;const pad=Math.round(bw*.02),S=320,k=c2=>c2/sc;
   const o=document.createElement('canvas');o.width=o.height=S;const g=o.getContext('2d');g.beginPath();g.arc(S/2,S/2,S/2,0,Math.PI*2);g.closePath();g.fillStyle='#fff';g.fill();g.clip();
   g.drawImage(img,k(a-pad),k(ya-pad),k(bw+2*pad),k(bh+2*pad),0,0,S,S);out.push(o.toDataURL('image/png'))}
  return out}
@@ -71,6 +71,7 @@ const short=s=>s.replace(/ \(.*\)$/,'').replace(/ –.*$/,'');
 
 /* ---------- dati ---------- */
 const medsOf=e=>(e.farmaci||[]).filter(m=>m&&m.nome&&m.nome.trim());
+const medDay=(e,m)=>{const ds=daysOf(e);return m.data&&ds.includes(m.data)?m.data:ds[0]};
 const durMin=e=>{if(!e.end||!e.start||e.start.length<16||e.end.length<16)return null;const a=new Date(e.start),b=new Date(e.end);const m=(b-a)/6e4;return m>=0?m:null};
 const fDur=m=>m==null?'':m<60?Math.round(m)+' min':Math.floor(m/60)+' h'+(Math.round(m%60)?' '+Math.round(m%60)+' min':'');
 const daysOf=e=>{const s=e.start.slice(0,10);let en=(e.end||e.start).slice(0,10);if(en<s)en=s;const out=[s];let d=s;for(let k=0;k<6&&d<en;k++){d=addDays(d,1);out.push(d)}return out};
@@ -86,7 +87,7 @@ function period(){const p=$('#preset').value,t=today();
  if(p==='custom'){const f=$('#pFrom').value||addDays(t,-89),to=$('#pTo').value||t;return{from:f<=to?f:to,to:f<=to?to:f,label:''}}
  return{from:addDays(t,-(+p)+1),to:t,label:$('#preset').selectedOptions[0].textContent}}
 const inP=(e,p)=>{const s=e.start.slice(0,10);return s>=p.from&&s<=p.to};
-function dayMap(eps){const m={};for(const e of eps)for(const d of daysOf(e)){const o=m[d]||(m[d]={max:null,med:false,eps:[]});if(e.intensita!=null&&(o.max==null||e.intensita>o.max))o.max=e.intensita;if(medsOf(e).length)o.med=true;o.eps.push(e)}return m}
+function dayMap(eps){const m={};for(const e of eps)for(const d of daysOf(e)){const o=m[d]||(m[d]={max:null,med:false,eps:[]});if(e.intensita!=null&&(o.max==null||e.intensita>o.max))o.max=e.intensita;if(medsOf(e).some(x=>medDay(e,x)===d))o.med=true;o.eps.push(e)}return m}
 function stats(p){const eps=EPS.filter(e=>inP(e,p));const dm=dayMap(eps);const nd=Math.round((pDate(p.to)-pDate(p.from))/864e5)+1;
  const hd=Object.keys(dm).filter(d=>d>=p.from&&d<=p.to).length;const iv=eps.map(e=>e.intensita).filter(v=>v!=null);
  const du=eps.map(durMin).filter(v=>v!=null);const withMed=eps.filter(e=>medsOf(e).length).length;
@@ -97,7 +98,7 @@ const of10=v=>v==null||v==='–'?'–':v+'/10';
 /* ---------- testo per resoconto ---------- */
 const join=(arr,altro)=>[...(arr||[]).map(short),altro].filter(Boolean).join(', ');
 function rowText(e){
- const meds=medsOf(e).map(m=>[m.nome.trim(),m.dose,m.ora?'ore '+m.ora:'',m.effetto?'(effetto: '+m.effetto.toLowerCase()+')':''].filter(Boolean).join(' '));
+ const meds=medsOf(e).map(m=>[m.nome.trim(),m.dose,m.data&&m.data!==e.start.slice(0,10)?m.data.slice(8,10)+'/'+m.data.slice(5,7):'',m.ora?'ore '+m.ora:'',m.effetto?'(effetto: '+m.effetto.toLowerCase()+')':''].filter(Boolean).join(' '));
  return{inizio:fD(e.start.slice(0,10))+(startLbl(e)?'\n'+startLbl(e):''),
   prodromi:join(e.prodromi,e.prodromiAltro),intensita:e.intensita,sede:join(e.sede,e.sedeAltro),
   tipo:join(e.tipo,e.tipoAltro),associati:join(e.associati,e.associatiAltro),
@@ -184,7 +185,7 @@ function renderExp(){const p=period();const ep=$('#ePeriod');ep.innerHTML=$('#pr
  $('#expMsg').textContent=eps.length+' episodi dal '+fD(p.from)+' al '+fD(p.to)+'.';
  $('#pages').innerHTML=pages.map((pg,i)=>'<div class="page"><h4>Diario delle cefalee di '+esc(SET.nome||'…')+'</h4><div style="font-size:11px;margin-bottom:8px">Periodo '+fD(p.from)+' – '+fD(p.to)+(SET.dest?' · Per: '+esc(SET.dest):'')+'</div><table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
   [...Array(9)].map((_,k)=>{const e=pg[k];if(!e)return '<tr>'+cols.map(()=>'<td></td>').join('')+'</tr>';const r=rowText(e);
-   const cells=[r.inizio+(nums.has(e)?'\n> Diario '+nums.get(e):''),r.prodromi,r.intensita==null?'':r.intensita+'/10'+(WB[r.intensita]?' – '+WB[r.intensita]:''),r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,r.fine].concat(note?[r.note]:[]);
+   const cells=[r.inizio+(nums.has(e)?'\n> Diario '+nums.get(e):''),r.prodromi,(r.intensita==null?'':r.intensita+'/10'+(WB[r.intensita]?' – '+WB[r.intensita]:''))+(e.faccia!=null&&e.faccia!==e.intensita?(r.intensita==null?'':'\n')+'faccia scelta: '+e.faccia+'/10':''),r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,r.fine].concat(note?[r.note]:[]);
    return '<tr>'+cells.map(c=>'<td>'+esc(c).replace(/\n/g,'<br>')+'</td>').join('')+'</tr>'}).join('')+'</tbody></table><div class="pn">Pagina '+(i+1)+' della tabella</div></div>').join('')+(()=>{const ap=appendix(eps,dm,nm,nm==='none'?[]:perIn(p));return ap.length?'<div class="page"><h4>Diario dei giorni e note</h4>'+ap.map(a=>'<p style="font-size:12px;margin:8px 0"><b>'+esc(a.title)+'</b><br>'+esc(a.text).replace(/\n/g,'<br>')+'</p>').join('')+'</div>':''})()}
 // Diario dei giorni per il PDF: ogni giorno con racconto (o con note sugli episodi) riceve un numero; le righe
 // della tabella rimandano al diario del loro giorno; in fondo ogni giorno compare una sola volta.
@@ -220,17 +221,29 @@ const sel={};
 function buildChips(){$$('.chips[data-g]').forEach(c=>{const g=c.dataset.g;c.innerHTML=OPT[g].map(o=>'<button type="button" class="chip" aria-pressed="false" data-o="'+esc(o)+'">'+esc(o)+'</button>').join('')})}
 buildChips();
 $('#nrs').innerHTML=[...Array(11)].map((_,i)=>'<button type="button" class="n" data-n="'+i+'" aria-pressed="false" style="background:'+icol(i)+';color:'+iink(i)+zb(i)+'">'+i+'</button>').join('');
+function liamName(){return SET.nome||'il bambino'}
+function updLiam(){const box=$('#liamBox');box.hidden=!WBF;if(!WBF)return;$('#liamBtn').textContent=sel.faccia==null?'Mostra le facce a '+liamName():'Fai scegliere di nuovo';
+ $('#liamSel').innerHTML=sel.faccia==null?'':'<img class="wbf" src="'+WBF[sel.faccia/2]+'" alt=""><span>Faccia scelta da '+esc(liamName())+'</span>';
+ const n=$('#liamNote');const diff=sel.faccia!=null&&sel.intensita!=null&&sel.intensita!==sel.faccia;n.hidden=!diff;if(diff)n.textContent='Hai indicato '+sel.intensita+'/10; la faccia scelta da '+liamName()+' corrisponde a '+sel.faccia+'/10. Nel resoconto compaiono entrambe.'}
+function openPick(){if(!WBF)return;const g=$('#fpg');g.innerHTML=WBF.map((u,k)=>'<button type="button" data-f="'+(k*2)+'"'+(sel.faccia===k*2?' class="on"':'')+'><img src="'+u+'" alt=""></button>').join('');$('#fpick').hidden=false}
+function closePick(){$('#fpick').hidden=true}
 function setN(i){sel.intensita=i;$$('#nrs .n').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===i));
- $('#face').innerHTML=i==null?'<span class="muted">Tocca un numero da 0 (nessun dolore) a 10 (il peggior male).</span>':'<div><b>'+i+'/10</b><div class="muted">'+esc(WB[i]||WB[i-1]+' / '+WB[i+1])+'</div></div>'}
+ $('#face').innerHTML=i==null?'<span class="muted">Tocca un numero da 0 (nessun dolore) a 10 (il peggior male).</span>':'<div><b>'+i+'/10</b><div class="muted">'+esc(WB[i]||WB[i-1]+' / '+WB[i+1])+'</div></div>';updLiam()}
 $('#nrs').addEventListener('click',e=>{const b=e.target.closest('.n');if(b)setN(+b.dataset.n===sel.intensita?null:+b.dataset.n)});
+$('#liamBtn').addEventListener('click',openPick);$('#fpx').addEventListener('click',closePick);
+$('#fpg').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;const f=+b.dataset.f,prev=sel.faccia;sel.faccia=f;if(sel.intensita==null||sel.intensita===prev)setN(f);else updLiam();closePick()});
 $('#form').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const g=b.parentElement.dataset.g;const on=b.getAttribute('aria-pressed')!=='true';
  if(g==='interferenza'||(g==='prodromi'&&b.dataset.o==='Nessuno')||(g==='prodromi'&&on))b.parentElement.querySelectorAll('.chip').forEach(x=>{if(g==='interferenza'||(b.dataset.o==='Nessuno'?x!==b:x.dataset.o==='Nessuno'))x.setAttribute('aria-pressed','false')});
  b.setAttribute('aria-pressed',on)});
 function medRow(m={}){const d=document.createElement('div');d.className='med';
- d.innerHTML='<div><label class="f">Farmaco</label><input type="text" list="medNames" class="mN" value="'+esc(m.nome||'')+'" placeholder="Nome"></div><div><label class="f">Dose</label><input type="text" class="mD" value="'+esc(m.dose||'')+'" placeholder="es. 250 mg"></div><div><label class="f">Ora</label><input type="time" class="mO" value="'+esc(m.ora||'')+'"></div><button type="button" class="x" aria-label="Rimuovi farmaco">✕</button>'+
+ d.innerHTML='<div><label class="f">Farmaco</label><input type="text" list="medNames" class="mN" value="'+esc(m.nome||'')+'" placeholder="Nome"></div><div><label class="f">Dose</label><input type="text" class="mD" value="'+esc(m.dose||'')+'" placeholder="es. 250 mg"></div><button type="button" class="x" aria-label="Rimuovi farmaco">✕</button><div><label class="f">Data</label><input type="date" class="mG" value="'+esc(m.data||$('#sD').value||today())+'"></div><div><label class="f">Ora</label><input type="time" class="mO" value="'+esc(m.ora||'')+'"></div>'+
  '<div class="medfx"><select class="mE" aria-label="Effetto del farmaco"><option value="">Effetto: non indicato</option><option>Passato</option><option>Migliorato</option><option>Nessun effetto</option></select></div>';
  d.querySelector('.mE').value=m.effetto||'';d.querySelector('.x').onclick=()=>d.remove();$('#meds').append(d)}
 $('#addMed').onclick=()=>{$('#noMed').checked=false;medRow({ora:nowT()})};
+function medHist(){const c=new Map();for(const e of EPS)for(const m of medsOf(e)){const k=m.nome.trim()+'\u0001'+(m.dose||'').trim();const v=c.get(k)||{nome:m.nome.trim(),dose:(m.dose||'').trim(),n:0,last:''};v.n++;if(e.start>v.last)v.last=e.start;c.set(k,v)}return [...c.values()].sort((a,b)=>b.n-a.n||(b.last>a.last?1:-1))}
+function renderMedQuick(){const h=medHist();const names=[...new Set(['Paracetamolo','Ibuprofene',...h.map(x=>x.nome)])];$('#medNames').innerHTML=names.map(n=>'<option value="'+esc(n)+'">').join('');
+ const q=$('#medQuick');q.hidden=!h.length;q.innerHTML=h.length?'<span class="muted">Già usati:</span>'+h.slice(0,6).map((x,i)=>'<button type="button" class="chip" data-i="'+i+'">+ '+esc(x.nome+(x.dose?' '+x.dose:''))+'</button>').join(''):'';q._h=h}
+$('#medQuick').addEventListener('click',ev=>{const b=ev.target.closest('button[data-i]');if(!b)return;const x=$('#medQuick')._h[+b.dataset.i];$('#noMed').checked=false;medRow({nome:x.nome,dose:x.dose,ora:nowT()})});
 $('#noMed').addEventListener('change',()=>{if($('#noMed').checked)$('#meds').innerHTML=''});
 $('#ongoing').addEventListener('change',()=>{$('#endBox').style.display=$('#ongoing').checked?'none':'grid'});
 function openForm(e,day){editId=e?e.id:null;$('#fTitle').textContent=e?'Modifica episodio':'Nuovo episodio';$('#fDel').style.display=e?'':'none';
@@ -240,16 +253,16 @@ function openForm(e,day){editId=e?e.id:null;$('#fTitle').textContent=e?'Modifica
  $('#ongoing').checked=!!e.ongoing;$('#endBox').style.display=e.ongoing?'none':'grid';
  for(const g of Object.keys(OPT)){const v=g==='interferenza'?[e.interferenza]:(e[g]||[]);$$('.chips[data-g='+g+'] .chip').forEach(b=>b.setAttribute('aria-pressed',v.includes(b.dataset.o)))}
  for(const k of ['sedeAltro','tipoAltro','prodromiAltro','associatiAltro','interfNote','note'])$('#'+k).value=e[k]||'';
- $('#meds').innerHTML='';(e.farmaci||[]).forEach(medRow);$('#noMed').checked=!!e.noMed;
- setN(e.intensita??null);updDlink();$('#sheet').classList.add('on');$('#sheet').scrollTop=0;document.body.style.overflow='hidden'}
+ $('#meds').innerHTML='';renderMedQuick();(e.farmaci||[]).forEach(medRow);$('#noMed').checked=!!e.noMed;
+ sel.faccia=e.faccia??null;setN(e.intensita??null);updDlink();$('#sheet').classList.add('on');$('#sheet').scrollTop=0;document.body.style.overflow='hidden'}
 function closeForm(){$('#sheet').classList.remove('on');document.body.style.overflow=''}
 $('#fClose').onclick=closeForm;$('#newBtn').onclick=()=>openForm(null);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('on'))closeForm()});
 function readForm(){const g=k=>$$('.chips[data-g='+k+'] .chip[aria-pressed=true]').map(b=>b.dataset.o);
  const sd=$('#sD').value;if(!sd)return null;const start=sd+($('#sT').value?'T'+$('#sT').value:'');const fasciaInizio=$('#sT').value?'':$('#sF').value;
  const ongoing=$('#ongoing').checked;let end='';if(!ongoing&&($('#eD').value||$('#eT').value)){end=($('#eD').value||sd)+($('#eT').value?'T'+$('#eT').value:'')}const fasciaFine=(!ongoing&&!$('#eT').value)?$('#eF').value:'';
- const farmaci=$$('#meds .med').map(r=>({nome:r.querySelector('.mN').value.trim(),dose:r.querySelector('.mD').value.trim(),ora:r.querySelector('.mO').value,effetto:r.querySelector('.mE').value})).filter(m=>m.nome);
- return{start,end,ongoing,fasciaInizio,fasciaFine,intensita:sel.intensita??null,sede:g('sede'),sedeAltro:$('#sedeAltro').value.trim(),tipo:g('tipo'),tipoAltro:$('#tipoAltro').value.trim(),
+ const farmaci=$$('#meds .med').map(r=>({nome:r.querySelector('.mN').value.trim(),dose:r.querySelector('.mD').value.trim(),data:r.querySelector('.mG').value,ora:r.querySelector('.mO').value,effetto:r.querySelector('.mE').value})).filter(m=>m.nome);
+ return{start,end,ongoing,fasciaInizio,fasciaFine,intensita:sel.intensita??null,faccia:sel.faccia??null,sede:g('sede'),sedeAltro:$('#sedeAltro').value.trim(),tipo:g('tipo'),tipoAltro:$('#tipoAltro').value.trim(),
   prodromi:g('prodromi'),prodromiAltro:$('#prodromiAltro').value.trim(),associati:g('associati'),associatiAltro:$('#associatiAltro').value.trim(),
   interferenza:g('interferenza')[0]||'',interfNote:$('#interfNote').value.trim(),farmaci,noMed:$('#noMed').checked&&!farmaci.length,note:$('#note').value.trim()}}
 $('#fSave').onclick=async()=>{const d=readForm();if(!d){toast('Indica almeno la data di inizio');$('#sD').focus();return}
@@ -359,7 +372,7 @@ function buildPDF(JsPDF,o){
  const tableHead=()=>{let x=M;doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setDrawColor(90);doc.setLineWidth(.3);
   for(const [l,w] of cols){doc.setFillColor(236,238,244);doc.rect(x,TOP,w,HH,'FD');const ls=doc.splitTextToSize(l,w-3);const y0=TOP+HH/2-(ls.length-1)*LH/2+1;ls.forEach((t,i)=>doc.text(t,x+w/2,y0+i*LH,{align:'center'}));x+=w}doc.setFont('helvetica','normal')};
  const prep=e=>{const r=rowText(e);const vals=[r.inizio+(nums.has(e)?'\n> Diario '+nums.get(e):''),r.prodromi,null,r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,r.fine].concat(NOTECOL?[r.note]:[]);doc.setFontSize(8);
-  const lines=vals.map((v,i)=>v==null?[]:doc.splitTextToSize(String(v),cols[i][1]-3));doc.setFontSize(6.3);const wb=e.intensita!=null&&WB[e.intensita]?doc.splitTextToSize(WB[e.intensita],cols[2][1]-2):[];doc.setFontSize(8);
+  const lines=vals.map((v,i)=>v==null?[]:doc.splitTextToSize(String(v),cols[i][1]-3));doc.setFontSize(6.3);const fdiff=e.faccia!=null&&e.faccia!==e.intensita;const wb=[...(e.intensita!=null&&WB[e.intensita]?doc.splitTextToSize(WB[e.intensita],cols[2][1]-2):[]),...(fdiff?doc.splitTextToSize('faccia scelta: '+e.faccia+'/10',cols[2][1]-2):[])];doc.setFontSize(8);
   const h=Math.max(minH,...lines.map(l=>l.length*LH+4),12.5+wb.length*2.6);return{e,lines,wb,h}};
  const rows=o.eps.map(prep);const pages=[];let cur=[],used=0;
  for(const r of rows){if(cur.length&&(cur.length>=9||used+r.h>BODY_END-TOP-HH)){pages.push(cur);cur=[];used=0}cur.push(r);used+=r.h}

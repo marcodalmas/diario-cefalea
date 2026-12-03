@@ -104,7 +104,8 @@
       <p class="muted" style="margin:4px 0 0;font-size:13px">Se non sai l’ora esatta, lascia vuota l’ora e scegli il momento della giornata.</p>
     </fieldset>
     <fieldset><legend>Intensità del dolore</legend>
-      <figure class="scale" id="scaleFig" hidden><img id="scaleImg" alt="Scala del dolore Wong-Baker FACES: faccine da 0 (nessun male) a 10 (il peggior male)"><figcaption>Fai indicare la faccina al bambino, poi tocca il numero. Tocca l’immagine per ingrandirla.</figcaption></figure>
+      <div class="liam" id="liamBox" hidden><button type="button" class="btn pri" id="liamBtn">Mostra le facce</button><div class="lsel" id="liamSel"></div><p class="muted lnote" id="liamNote" hidden></p></div>
+      <figure class="scale" id="scaleFig" hidden><img id="scaleImg" alt="Scala del dolore Wong-Baker FACES: faccine da 0 (nessun male) a 10 (il peggior male)"><figcaption>Scala completa, per te. Tocca l’immagine per ingrandirla.</figcaption></figure>
       <div class="shint" id="scaleHint" hidden><span>La scala ufficiale delle faccine non è ancora caricata su questo diario.</span><label class="btn" for="fScale2">Carica la scala</label><input type="file" id="fScale2" accept="image/png,image/jpeg,image/webp" hidden></div>
       <div class="nrs" id="nrs"></div>
       <div class="face" id="face"><span class="muted">Tocca un numero da 0 (nessun dolore) a 10 (il peggior male).</span></div>
@@ -121,6 +122,7 @@
       <input type="text" id="interfNote" placeholder="Cosa è successo? es. è uscito prima da scuola" style="margin-top:8px"></fieldset>
     <fieldset><legend>Farmaci</legend>
       <label class="check"><input type="checkbox" id="noMed"> Nessun farmaco</label>
+      <div class="medq" id="medQuick" hidden></div>
       <div id="meds"></div>
       <button type="button" class="btn" id="addMed" style="margin-top:8px">+ Aggiungi farmaco</button>
       <datalist id="medNames"><option value="Paracetamolo"><option value="Ibuprofene"></datalist>
@@ -163,5 +165,6 @@
 </div>
 <noscript>Per usare l'app serve JavaScript.</noscript>
 <script type="module" src="js/app.js"></script>
+<div class="fpick" id="fpick" hidden role="dialog" aria-label="Scegli la faccia"><button type="button" class="fpx" id="fpx" aria-label="Chiudi">×</button><div class="fpg" id="fpg"></div></div>
 </body>
 </html>

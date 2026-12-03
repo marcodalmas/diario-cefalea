@@ -96,9 +96,10 @@ textarea{min-height:80px;resize:vertical}
 .n[aria-pressed=true]{border-color:var(--ink);transform:translateY(-3px);box-shadow:0 4px 10px rgb(0 0 0/.18)}
 .face{display:flex;align-items:center;gap:12px;margin-top:10px;min-height:54px}
 .face svg{width:54px;height:54px;flex:none}
-.med{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;margin-top:8px;align-items:end}
+.med{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 44px;gap:6px;margin-top:8px;align-items:end;padding-top:8px;border-top:1px solid var(--line)}
+.med:first-child{border-top:0;padding-top:0}
 .med .x{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
-.medfx{grid-column:1/4}
+.medfx{grid-column:1/-1}
 .check{display:flex;gap:10px;align-items:center;min-height:44px}
 .check input{width:22px;height:22px}
 .foot{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom))}
@@ -216,3 +217,21 @@ nav.bar,.foot{transform:translateY(var(--vvfix,0px))}
 
 .wbf{display:block;width:100%;height:100%;border-radius:50%;background:#fff}
 .wbcr{margin:10px 0 0;font-size:11px;color:var(--muted,#6b7088);text-align:center}
+/* scelta della faccia da parte del bambino */
+.liam{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.liam .btn{font-size:16px;padding:12px 16px}
+.lsel{display:flex;align-items:center;gap:8px;font-size:14px;color:#3a3f5a}
+.lsel .wbf{width:44px;height:44px;box-shadow:0 0 0 1px var(--line)}
+.lnote{flex-basis:100%;margin:0;font-size:13px}
+.fpick{position:fixed;inset:0;z-index:60;background:#fff;display:flex;align-items:center;justify-content:center;padding:max(24px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+.fpick[hidden]{display:none}
+.fpg{display:grid;grid-template-columns:repeat(3,1fr);gap:6vmin 4vmin;width:min(100%,560px);flex:none}
+@media(orientation:landscape){.fpg{grid-template-columns:repeat(6,1fr);gap:3vmin;width:min(100%,1100px)}}
+.fpg button{border:0;background:none;padding:0;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fpg button img{display:block;width:100%;height:auto;border-radius:50%}
+.fpg button.on img{box-shadow:0 0 0 5px var(--pri)}
+.fpg button:active img{transform:scale(.96)}
+.fpx{position:absolute;top:max(12px,env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:26px;line-height:1;color:#5d6380}
+
+.medq{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px}
+.medq .muted{font-size:13px;margin-right:2px}
