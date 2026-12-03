@@ -125,3 +125,6 @@ textarea{min-height:80px;resize:vertical}
 .err{color:var(--danger);font-size:14px;margin:8px 0 0}
 [hidden]{display:none!important}
 .sheet header{padding-top:env(safe-area-inset-top)}
+
+.badge{gap:0}.badge .bn{font-size:21px;line-height:1}.badge .bd{font-size:11px;font-weight:700;opacity:.85;margin-left:1px;align-self:end;padding-bottom:16px}
+.badge{display:flex;align-items:center;justify-content:center}
