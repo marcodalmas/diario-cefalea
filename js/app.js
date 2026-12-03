@@ -31,7 +31,7 @@ const rgbOf=i=>i==null?ND:BANDS[bandOf(i)].c;
 const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=5?'#fff':'#1b1f33';
 
-const APP_VERSION='1.3.0';
+const APP_VERSION='1.3.1';
 let EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);

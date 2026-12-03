@@ -201,3 +201,5 @@ nav.bar,.foot{transform:translateY(var(--vvfix,0px))}
 .ep .nt{font-style:italic}
 .dlink{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
 .ddh:focus-visible{outline:3px solid var(--pri);outline-offset:2px;border-radius:8px}
+/* separazione tra calendario e legenda */
+#legend{max-width:640px;margin:16px auto 0;padding-top:14px;border-top:1px solid var(--line)}
