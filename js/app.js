@@ -33,7 +33,7 @@ const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=7?'#fff':'#1b1f33';
 const ZB=';box-shadow:inset 0 0 0 1.5px #c9ccd8';const zb=i=>i===0?ZB:'';
 
-const APP_VERSION='1.3.5';
+const APP_VERSION='1.3.6';
 let EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -168,7 +168,7 @@ function renderExp(){const p=period();const ep=$('#ePeriod');ep.innerHTML=$('#pr
  const cols=['Data e ora inizio cefalea','Sintomi che anticipano la cefalea','Intensità del dolore','Sede del dolore','Tipo di dolore*','Sintomi associati°','Interferenza con le attività','Assunzione di farmaci (quali?)','Data e ora fine dei sintomi'].concat(note?['Note']:[]);
  const pages=[];for(let i=0;i<eps.length;i+=9)pages.push(eps.slice(i,i+9));if(!pages.length)pages.push([]);
  $('#expMsg').textContent=eps.length+' episodi dal '+fD(p.from)+' al '+fD(p.to)+'.';
- $('#pages').innerHTML=pages.map((pg,i)=>'<div class="page"><h4>Diario della cefalea di '+esc(SET.nome||'…')+'</h4><div style="font-size:11px;margin-bottom:8px">Periodo '+fD(p.from)+' – '+fD(p.to)+(SET.dest?' · Per: '+esc(SET.dest):'')+'</div><table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
+ $('#pages').innerHTML=pages.map((pg,i)=>'<div class="page"><h4>Diario delle cefalee di '+esc(SET.nome||'…')+'</h4><div style="font-size:11px;margin-bottom:8px">Periodo '+fD(p.from)+' – '+fD(p.to)+(SET.dest?' · Per: '+esc(SET.dest):'')+'</div><table><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+
   [...Array(9)].map((_,k)=>{const e=pg[k];if(!e)return '<tr>'+cols.map(()=>'<td></td>').join('')+'</tr>';const r=rowText(e);
    const cells=[r.inizio+(nums.has(e)?'\n> Diario '+nums.get(e):''),r.prodromi,r.intensita==null?'':r.intensita+'/10'+(WB[r.intensita]?' – '+WB[r.intensita]:''),r.sede,r.tipo,r.associati,r.interferenza,r.farmaci,r.fine].concat(note?[r.note]:[]);
    return '<tr>'+cells.map(c=>'<td>'+esc(c).replace(/\n/g,'<br>')+'</td>').join('')+'</tr>'}).join('')+'</tbody></table><div class="pn">Pagina '+(i+1)+' della tabella</div></div>').join('')+(()=>{const ap=appendix(eps,dm,nm,nm==='none'?[]:perIn(p));return ap.length?'<div class="page"><h4>Diario dei giorni e note</h4>'+ap.map(a=>'<p style="font-size:12px;margin:8px 0"><b>'+esc(a.title)+'</b><br>'+esc(a.text).replace(/\n/g,'<br>')+'</p>').join('')+'</div>':''})()}
@@ -307,7 +307,7 @@ function buildPDF(JsPDF,o){
  const doc=new JsPDF({orientation:'landscape',unit:'mm',format:'a4'});
  const W=297,M=10,TW=W-2*M,TOP=30,BODY_END=186;
  const RGB=i=>rgbOf(i);
- const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(20);doc.text('Diario della cefalea di '+(o.nome||'________________'),M,15);
+ const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(20);doc.text('Diario delle cefalee di '+(o.nome||'________________'),M,15);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(70);
   doc.text('Periodo dal '+fD(o.from)+' al '+fD(o.to)+(o.dest?'   ·   Per: '+o.dest:''),M,21.5);doc.setTextColor(20)};
  const foot=()=>{doc.setFontSize(7.5);doc.setTextColor(60);
