@@ -235,3 +235,9 @@ nav.bar,.foot{transform:translateY(var(--vvfix,0px))}
 
 .medq{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px}
 .medq .muted{font-size:13px;margin-right:2px}
+/* iPhone: la scheda non deve scorrere di lato (i campi data/ora di Safari tendono a uscire dai bordi) */
+.sheet{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
+.sheet .in,.sheet form,.sheet fieldset{min-width:0;max-width:100%}
+.two>*,.med>*,.liam>*{min-width:0}
+input[type=date],input[type=time]{display:block;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
