@@ -33,7 +33,7 @@ const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=7?'#fff':'#1b1f33';
 const ZB=';box-shadow:inset 0 0 0 1.5px #c9ccd8';const zb=i=>i===0?ZB:'';
 
-const APP_VERSION='1.3.7';
+const APP_VERSION='1.4.0';
 let EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -49,7 +49,21 @@ async function rmDay(date){await app.store.remove('day:'+date);DAYS.delete(date)
 function changed(){renderAll();scheduleSync(1500)}
 let SCALE=null; // immagine della scala del dolore caricata dall'utente (data URL), mai modificata
 $('#scaleImg').addEventListener('click',()=>{const z=document.createElement('div');z.className='zoomv';z.setAttribute('role','dialog');z.setAttribute('aria-label','Scala del dolore ingrandita');z.innerHTML='<img alt="Scala del dolore">';z.firstChild.src=$('#scaleImg').src;z.onclick=()=>z.remove();document.body.append(z)});
-function showScale(){const f=$('#scaleFig'),on=!!(SCALE&&SCALE.src);if(on){$('#scaleImg').src=SCALE.src;f.hidden=false}else{f.hidden=true;$('#scaleImg').removeAttribute('src')}$('#scaleHint').hidden=on}
+let WBF=null,WBsrc=null; // facce ufficiali ritagliate al volo dall'immagine caricata (mai salvate né pubblicate)
+async function cropFaces(src){const img=new Image();img.src=src;await img.decode();const W=img.naturalWidth,H=img.naturalHeight,sc=Math.min(1,1400/W),w=Math.round(W*sc),h=Math.round(H*sc);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
+ const dark=(i,j)=>{const p=(j*w+i)*4;return d[p]+d[p+1]+d[p+2]<384};const y0=Math.round(h*.13),y1=Math.round(h*.49),mid=Math.round((y0+y1)/2);
+ const col=new Uint8Array(w);for(let i=0;i<w;i++)for(let j=y0;j<y1;j++)if(dark(i,j)){col[i]=1;break}
+ const segs=[];let s0=-1;for(let i=0;i<=w;i++){const v=i<w&&col[i];if(v&&s0<0)s0=i;if(!v&&s0>=0){if(i-s0>w*.06)segs.push([s0,i]);s0=-1}}
+ if(segs.length!==6)return null;
+ const rowDark=(j,a,b)=>{for(let i=a;i<b;i++)if(dark(i,j))return true;return false};
+ const out=[];for(const [a,b] of segs){let ya=mid,yb=mid;if(!rowDark(mid,a,b))return null;while(ya>0&&rowDark(ya-1,a,b))ya--;while(yb<h-1&&rowDark(yb+1,a,b))yb++;
+  const bw=b-a,bh=yb-ya+1;if(Math.abs(bw-bh)>bw*.15)return null;const pad=Math.round(bw*.02),S=160,k=c2=>c2/sc;
+  const o=document.createElement('canvas');o.width=o.height=S;const g=o.getContext('2d');g.beginPath();g.arc(S/2,S/2,S/2,0,Math.PI*2);g.closePath();g.fillStyle='#fff';g.fill();g.clip();
+  g.drawImage(img,k(a-pad),k(ya-pad),k(bw+2*pad),k(bh+2*pad),0,0,S,S);out.push(o.toDataURL('image/png'))}
+ return out}
+async function prepWBF(){const src=SCALE&&SCALE.src||null;if(src===WBsrc)return;WBsrc=src;let r=null;if(src){try{r=await cropFaces(src)}catch(e){r=null}}if(WBsrc!==src)return;WBF=r;try{legend();renderCal()}catch(e){}}
+function showScale(){prepWBF();const f=$('#scaleFig'),on=!!(SCALE&&SCALE.src);if(on){$('#scaleImg').src=SCALE.src;f.hidden=false}else{f.hidden=true;$('#scaleImg').removeAttribute('src')}$('#scaleHint').hidden=on}
 $('#fScale2').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(f){try{await loadScale(f)}catch(ex){toast(ex.message)}}e.target.value=''});
 async function loadAll(){const st=await app.store.loadState();SCALE=(st.img&&st.img.scale)||null;showScale();EPS=[...st.eps.values()].filter(validEp);PER=[...st.pers.values()].filter(validPer);DAYS=new Map([...st.days].filter(([k,v])=>/^\d{4}-\d\d-\d\d$/.test(k)&&v&&typeof v.testo==='string'));MIGR=!!st.cfg.diario;
  SET.nome=st.cfg.nome??SET.nome;SET.dest=st.cfg.dest??SET.dest;if(document.activeElement!==$('#sName'))$('#sName').value=SET.nome;if(document.activeElement!==$('#sDest'))$('#sDest').value=SET.dest;renderAll()}
@@ -102,7 +116,7 @@ function epCard(e){const r=rowText(e),i=e.intensita,d=pDate(e.start.slice(0,10))
  (medsOf(e).length?'<span class="tag med">'+esc(medsOf(e).map(m=>m.nome.trim()).join(', '))+'</span>':e.noMed?'<span class="tag">Nessun farmaco</span>':'')+
  (e.associati||[]).map(a=>'<span class="tag">'+esc(short(a))+'</span>').join('')+'</span></button>'+noteBox(e.note)+'</div>'}
 // Faccine del calendario: disegno nostro (non Wong-Baker), una ogni due livelli; 0 ride a bocca aperta.
-function calFace(i){const m=Math.round(i/2),C='currentColor',S=(d,w)=>'<path d="'+d+'" fill="none" stroke="'+C+'" stroke-width="'+(w||3)+'" stroke-linecap="round" stroke-linejoin="round"/>',F=d=>'<path d="'+d+'" fill="'+C+'"/>';
+function calFace(i){if(WBF)return '<img class="wbf" src="'+WBF[bandOf(i)]+'" alt="">';const m=Math.round(i/2),C='currentColor',S=(d,w)=>'<path d="'+d+'" fill="none" stroke="'+C+'" stroke-width="'+(w||3)+'" stroke-linecap="round" stroke-linejoin="round"/>',F=d=>'<path d="'+d+'" fill="'+C+'"/>';
  let x='';
  if(m===0)x='<circle cx="19" cy="20" r="3.2" fill="'+C+'"/><circle cx="35" cy="20" r="3.2" fill="'+C+'"/>'+F('M15 30 H39 Q37 44 27 44 Q17 44 15 30 Z');
  if(m===1)x='<circle cx="19" cy="20" r="3.2" fill="'+C+'"/><circle cx="35" cy="20" r="3.2" fill="'+C+'"/>'+S('M18 33 Q27 40 36 33',3.2);
@@ -145,7 +159,7 @@ function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),
  $('#dayList').innerHTML=selDay?'<div class="month">'+esc(cap(pDate(selDay).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})))+'</div>'+(DAYS.has(selDay)?dayCard(selDay,false):'<button class="btn ddnew" type="button" data-newdiary="'+selDay+'">+ Scrivi il diario di questo giorno</button>')+perOn(selDay).filter(p=>p.from!==p.to||!DAYS.has(selDay)).map(perCard).join('')+(L.length?L.slice().sort(byKey).map(epCard).join(''):'<p class="muted">Nessun mal di testa registrato. <button class="btn" data-newday="'+selDay+'">Registra in questo giorno</button></p>'):''}
 const LEG2=[['Nessun','male'],['Un po’','di male'],['Un po’ più','di male'],['Ancora','più male'],['Molto','più male'],['Il peggior','male']];
 function legend(){$('#legend').innerHTML='<div class="bkey">'+BANDS.map((b,k)=>'<div style="background:rgb('+b.c.join(',')+');color:'+iink(k*2)+zb(k*2)+'"><span class="bf">'+calFace(k*2)+'</span><b>'+b.l+'</b><small>'+LEG2[k].map(esc).join('<br>')+'</small></div>').join('')+'</div>'+
- '<div class="lx"><span><i style="background:var(--empty)"></i>nessun mal di testa</span><span><span class="lq">?</span>intensità non indicata (n.d.)</span><span><span class="ldot">'+PILL+'</span>farmaco assunto</span><span>più episodi nello stesso giorno: vale l’intensità più alta</span></div>'}
+ '<div class="lx"><span><i style="background:var(--empty)"></i>nessun mal di testa</span><span><span class="lq">?</span>intensità non indicata (n.d.)</span><span><span class="ldot">'+PILL+'</span>farmaco assunto</span><span>più episodi nello stesso giorno: vale l’intensità più alta</span></div>'+(WBF?'<p class="wbcr">Facce: Wong-Baker FACES® Pain Rating Scale · ©1983 Wong-Baker FACES Foundation · Used with permission.</p>':'')}
 function bars(title,rows,total){const mx=Math.max(1,...rows.map(r=>r[1]));return '<div class="card"><h3>'+esc(title)+'</h3><div class="bars" style="margin-top:10px">'+(rows.length?rows.map(([l,v,c])=>'<div class="bar"><span>'+esc(l)+'</span><span class="tr"><span style="width:'+(v/mx*100)+'%;'+(c?'background:'+c:'')+'"></span></span><em>'+v+'</em></div>').join(''):'<p class="muted">Nessun dato</p>')+'</div></div>'}
 function countBy(eps,fn){const m=new Map();for(const e of eps)for(const k of fn(e)){if(!k)continue;m.set(k,(m.get(k)||0)+1)}return [...m.entries()].sort((a,b)=>b[1]-a[1])}
 function renderSum(){const p=period(),s=stats(p);
@@ -287,12 +301,12 @@ async function save(filename,data,type){const blob=data instanceof Blob?data:new
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 // Le faccine diventano immagini per il PDF (jsPDF non disegna SVG).
 async function svgPNG(svg){const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" '));await img.decode();const c=document.createElement('canvas');c.width=c.height=120;c.getContext('2d').drawImage(img,0,0,120,120);return c.toDataURL('image/png')}
-async function facePNGs(){const out=[];for(let k=0;k<6;k++){const svg=calFace(k*2).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" color="'+(k>=4?'#ffffff':'#1b1f33')+'" ');
+async function facePNGs(){if(WBF)return WBF.slice();const out=[];for(let k=0;k<6;k++){const svg=calFace(k*2).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" color="'+(k>=4?'#ffffff':'#1b1f33')+'" ');
  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();const c=document.createElement('canvas');c.width=c.height=120;c.getContext('2d').drawImage(img,0,0,120,120);out.push(c.toDataURL('image/png'))}return out}
 $('#pdfBtn').onclick=async()=>{const b=$('#pdfBtn');b.disabled=true;b.textContent='Preparo il PDF…';
  try{const J=await loadJsPDF();const p=period();const eps=EPS.filter(e=>inP(e,p)).sort(byKey);
   let faces=null;try{faces=await facePNGs();faces.pill=await svgPNG(PILL.replace('<svg ','<svg color="#1b1f33" '));faces.pillW=await svgPNG(PILL.replace('<svg ','<svg color="#ffffff" '))}catch(e){}
-  const doc=buildPDF(J,{faces,eps,from:p.from,to:p.to,nome:SET.nome,dest:SET.dest,summary:$('#oSum').checked,noteMode:$('#oNote').value,...(()=>{const nm=$('#oNote').value,dm=diaryDays(eps,p,nm);return{nums:noteNums(eps,dm),app:appendix(eps,dm,nm,nm==='none'?[]:perIn(p))}})(),stats:stats(p),dayMap:dayMap(eps),today:today()});
+  const doc=buildPDF(J,{faces,wb:!!(WBF&&faces),eps,from:p.from,to:p.to,nome:SET.nome,dest:SET.dest,summary:$('#oSum').checked,noteMode:$('#oNote').value,...(()=>{const nm=$('#oNote').value,dm=diaryDays(eps,p,nm);return{nums:noteNums(eps,dm),app:appendix(eps,dm,nm,nm==='none'?[]:perIn(p))}})(),stats:stats(p),dayMap:dayMap(eps),today:today()});
   await save('Diario cefalea '+(SET.nome||'')+' '+p.from+' - '+p.to+'.pdf',doc.output('blob'),'application/pdf')}
  catch(err){toast('Non riesco a creare il PDF: '+(err&&err.message||'riprova'))}
  finally{b.disabled=false;b.textContent='Scarica PDF'}};
@@ -317,6 +331,7 @@ function buildPDF(JsPDF,o){
  // Legenda dei calendari in fondo a ogni pagina di riepilogo: 6 fasce con faccina e dicitura del foglio della clinica.
  const keyFoot=()=>{let y=KEY_TOP;doc.setFontSize(7.5);doc.setTextColor(70);doc.text('Ogni casella colorata è un giorno con mal di testa; il numero è l\'intensità massima del giorno (con più episodi vale il più forte). La capsula indica che ha assunto un farmaco; grigio = intensità non indicata.',M,y);
   const lw=30,fw=o.faces?6.4:0;BANDS.forEach((b,k)=>{const x=M+k*(lw+2);doc.setFillColor(b.c[0],b.c[1],b.c[2]);doc.roundedRect(x,y+2.5,lw,9,1.2,1.2,k===0?(doc.setDrawColor(201,204,216),doc.setLineWidth(.3),'FD'):'F');if(o.faces)doc.addImage(o.faces[k],'PNG',x+1.2,y+3.8,fw,fw);const tx=x+fw+(lw-fw)/2;doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(k>=4?255:30);doc.text(b.l,tx,y+6.3,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(5.3);doc.text(b.t.replace('’',"'").toUpperCase(),tx,y+9.4,{align:'center'})});
+  if(o.wb){doc.setFont('helvetica','normal');doc.setFontSize(6);doc.setTextColor(90);const rx=doc.internal.pageSize.getWidth()-M;doc.text('Facce: Wong-Baker FACES® Pain Rating Scale',rx,y+6,{align:'right'});doc.text('©1983 Wong-Baker FACES Foundation. Used with permission.',rx,y+9.4,{align:'right'})}
   doc.setTextColor(20);foot()};
  let first=true;
  if(o.summary){head();const s=o.stats;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Riepilogo del periodo',M,TOP);

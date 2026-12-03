@@ -213,3 +213,6 @@ nav.bar,.foot{transform:translateY(var(--vvfix,0px))}
 .cal .day.ep .q{font-size:clamp(11px,22cqw,22px)}
 
 @media(max-width:480px){.cal{gap:3px}}
+
+.wbf{display:block;width:100%;height:100%;border-radius:50%;background:#fff}
+.wbcr{margin:10px 0 0;font-size:11px;color:var(--muted,#6b7088);text-align:center}
