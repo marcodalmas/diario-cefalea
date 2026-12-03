@@ -178,7 +178,7 @@ nav.bar,.foot{transform:translateY(var(--vvfix,0px))}
 .bkey div{border-radius:10px;padding:6px 2px 6px;text-align:center;line-height:1.15}
 .bkey .bf{display:block;width:clamp(22px,5vw,30px);height:clamp(22px,5vw,30px);margin:0 auto 3px}.bkey .bf svg{width:100%;height:100%;display:block}
 .bkey b{display:block;font:800 12px Nunito,Inter,sans-serif}
-.bkey small{display:block;font-size:clamp(8.5px,1.6vw,10px);font-weight:600;text-transform:uppercase;opacity:.95;margin-top:2px}
+.bkey small{display:block;white-space:nowrap;letter-spacing:-.01em;font-size:clamp(8px,1.6vw,10px);font-weight:600;text-transform:uppercase;opacity:.95;margin-top:2px}
 .lx{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);margin:10px auto 0;max-width:640px;align-items:center}
 .lx i{display:inline-block;width:16px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px;box-shadow:inset 0 0 0 1px var(--line)}
 .lx .lq{margin-right:5px;vertical-align:-3px}

@@ -32,7 +32,7 @@ const PILL='<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45
 const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=5?'#fff':'#1b1f33';
 
-const APP_VERSION='1.3.2';
+const APP_VERSION='1.3.3';
 let EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -142,7 +142,8 @@ function renderCal(){if(!calM){const d=new Date();calM=new Date(d.getFullYear(),
  kpis($('#calKpi'),[[hd,'giorni con mal di testa'],[Math.max(0,daysPassed-hd),'giorni senza'],[md,'giorni con farmaco']]);
  const L=selDay&&dm[selDay]?dm[selDay].eps:[];
  $('#dayList').innerHTML=selDay?'<div class="month">'+esc(cap(pDate(selDay).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})))+'</div>'+(DAYS.has(selDay)?dayCard(selDay,false):'<button class="btn ddnew" type="button" data-newdiary="'+selDay+'">+ Scrivi il diario di questo giorno</button>')+perOn(selDay).filter(p=>p.from!==p.to||!DAYS.has(selDay)).map(perCard).join('')+(L.length?L.slice().sort(byKey).map(epCard).join(''):'<p class="muted">Nessun mal di testa registrato. <button class="btn" data-newday="'+selDay+'">Registra in questo giorno</button></p>'):''}
-function legend(){$('#legend').innerHTML='<div class="bkey">'+BANDS.map((b,k)=>'<div style="background:rgb('+b.c.join(',')+');color:'+iink(k*2)+'"><span class="bf">'+calFace(k*2)+'</span><b>'+b.l+'</b><small>'+esc(b.t)+'</small></div>').join('')+'</div>'+
+const LEG2=[['Nessun','male'],['Un po’','di male'],['Un po’ più','di male'],['Ancora','più male'],['Molto','più male'],['Il peggior','male']];
+function legend(){$('#legend').innerHTML='<div class="bkey">'+BANDS.map((b,k)=>'<div style="background:rgb('+b.c.join(',')+');color:'+iink(k*2)+'"><span class="bf">'+calFace(k*2)+'</span><b>'+b.l+'</b><small>'+LEG2[k].map(esc).join('<br>')+'</small></div>').join('')+'</div>'+
  '<div class="lx"><span><i style="background:var(--empty)"></i>nessun mal di testa</span><span><span class="lq">?</span>intensità non indicata (n.d.)</span><span><span class="ldot">'+PILL+'</span>farmaco assunto</span><span>×2, ×3 = episodi nello stesso giorno (intensità più alta)</span></div>'}
 function bars(title,rows,total){const mx=Math.max(1,...rows.map(r=>r[1]));return '<div class="card"><h3>'+esc(title)+'</h3><div class="bars" style="margin-top:10px">'+(rows.length?rows.map(([l,v,c])=>'<div class="bar"><span>'+esc(l)+'</span><span class="tr"><span style="width:'+(v/mx*100)+'%;'+(c?'background:'+c:'')+'"></span></span><em>'+v+'</em></div>').join(''):'<p class="muted">Nessun dato</p>')+'</div></div>'}
 function countBy(eps,fn){const m=new Map();for(const e of eps)for(const k of fn(e)){if(!k)continue;m.set(k,(m.get(k)||0)+1)}return [...m.entries()].sort((a,b)=>b[1]-a[1])}
