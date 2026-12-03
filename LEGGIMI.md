@@ -62,6 +62,10 @@ Impostazioni → **Salva backup cifrato** → su iPhone «Salva su File» → iC
 
 **Piano gratuito di Supabase:** se per una settimana nessun dispositivo sincronizza, il progetto va in pausa; l'app continua a funzionare con i dati locali e lo riattivi dalla dashboard con un clic. Il Bilancio e il Kanban, se sono sullo stesso progetto, lo tengono attivo.
 
+## Aggiornamenti
+
+Impostazioni (ingranaggio) → in fondo **Cerca aggiornamenti**: controlla la versione pubblicata e, se ce n'è una nuova, la scarica subito. I dati non vengono toccati. Quando si pubblica una nuova versione vanno aggiornati insieme `APP_VERSION` in `js/app.js`, `version.json` e `VERSION` in `sw.js`.
+
 ## Se qualcosa non va
 
 - **«Tabella del Diario non trovata»:** esegui `supabase.sql` nel progetto (punto 2).

@@ -27,7 +27,7 @@ const STOPS=[[0,[178,190,214]],[1,[255,225,120]],[4,[255,170,70]],[7,[226,70,55]
 const icol=i=>{if(i==null)return 'var(--empty)';let a=STOPS[0],b=STOPS[STOPS.length-1];for(let k=0;k<STOPS.length-1;k++)if(i>=STOPS[k][0]&&i<=STOPS[k+1][0]){a=STOPS[k];b=STOPS[k+1];break}const t=b[0]===a[0]?0:(i-a[0])/(b[0]-a[0]);return 'rgb('+a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*t)).join(',')+')'};
 const iink=i=>i!=null&&i>=6?'#fff':'#1b1f33';
 
-const APP_VERSION='1.0.6';
+const APP_VERSION='1.0.7';
 let EPS=[], PER=[], editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -333,7 +333,7 @@ function renderSettings(){const c=app.sync.cfg,on=app.sync.loggedIn;
   '</fieldset><fieldset><legend>Scala del dolore</legend>'+(SCALE?'<img class="scthumb" src="'+esc(SCALE.src)+'" alt="Scala del dolore caricata"><p class="muted" style="margin:6px 0 8px">'+esc(SCALE.nome||'')+' · mostrata nella scheda dell’episodio, sopra i numeri.</p>':'<p class="muted" style="margin:0 0 8px">Carica l’immagine della scala che usi con la neurologa (per esempio quella scaricata dal sito Wong-Baker FACES per uso personale). Viene mostrata così com’è, resta cifrata sui tuoi dispositivi e nel tuo database e non viene pubblicata.</p>')+
   '<div class="row"><label class="btn" for="fScale" style="display:inline-flex;align-items:center">'+(SCALE?'Sostituisci immagine':'Carica la scala del dolore')+'</label><input type="file" id="fScale" accept="image/png,image/jpeg,image/webp" hidden>'+(SCALE?'<button class="btn del" id="sScaleDel" type="button">Rimuovi</button>':'')+'</div>'+
   '</fieldset><fieldset><legend>Questo dispositivo</legend><div class="row"><button class="btn" id="sLock" type="button">Blocca con la password</button><button class="btn del" id="sWipe" type="button">Cancella i dati da questo dispositivo</button></div>'+
-  '<p class="muted" style="margin:8px 0 0">«Cancella» toglie il diario solo da qui: resta nel database e sugli altri dispositivi.</p></fieldset>'+'<p class="muted" style="margin:18px 0 0;text-align:center">Versione '+APP_VERSION+'</p>'}
+  '<p class="muted" style="margin:8px 0 0">«Cancella» toglie il diario solo da qui: resta nel database e sugli altri dispositivi.</p></fieldset>'+'<p class="muted" style="margin:18px 0 0;text-align:center">Diario della cefalea · versione '+APP_VERSION+'<br><button class="more" id="sUpd" type="button" style="padding:6px 0 0">Cerca aggiornamenti</button></p>'}
 $('#gear').onclick=openSettings;$('#sClose').onclick=closeSettings;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ssheet').classList.contains('on'))closeSettings()});
 $('#ssheet').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;
@@ -341,6 +341,7 @@ $('#ssheet').addEventListener('click',async e=>{const t=e.target.closest('button
   try{app.sync.setServer($('#cUrl').value,$('#cKey').value);await app.sync.signIn($('#cEm').value.trim(),$('#cPw').value);await runSync(true);renderSettings();toast('Database collegato')}
   catch(ex){err.hidden=false;err.textContent=ex.message;t.disabled=false;t.textContent='Accedi e sincronizza'}}
  if(t.id==='sNow'){await runSync(true);renderSettings()}
+ if(t.id==='sUpd'){t.disabled=true;t.textContent='Controllo…';await checkUpdate();t.disabled=false;t.textContent='Cerca aggiornamenti'}
  if(t.id==='sScaleDel'){await app.store.remove('img:scale');SCALE=null;showScale();scheduleSync(500);renderSettings();toast('Immagine rimossa')}
  if(t.id==='sOut'){app.sync.signOut();app.status={state:'off',msg:''};renderStatus();renderSettings()}
  if(t.id==='sExp'){const data={app:'diario-cefalea',tipo:'dati-leggibili',esportato:new Date().toISOString(),impostazioni:{nome:SET.nome,dest:SET.dest},episodi:EPS.slice().sort((a,b)=>a.start.localeCompare(b.start)),periodi:PER.slice().sort((a,b)=>a.from.localeCompare(b.from))};
@@ -369,6 +370,14 @@ async function importReadable(data){const eps=Array.isArray(data.episodi)?data.e
 async function loadScale(f){if(!/^image\/(png|jpeg|webp)$/.test(f.type))throw new Error('Scegli un’immagine PNG, JPEG o WebP');if(f.size>3*1024*1024)throw new Error('Immagine troppo grande (massimo 3 MB)');
  const src=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(new Error('Immagine non leggibile'));r.readAsDataURL(f)});
  SCALE={src,nome:f.name,caricata:new Date().toISOString()};await app.store.put('img:scale',SCALE);showScale();scheduleSync(500);toast('Scala del dolore caricata')}
+
+// Controlla la versione pubblicata; se è diversa svuota la copia offline e ricarica (i dati non vengono toccati).
+async function checkUpdate(){let latest=null;
+ try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(r.ok)latest=(await r.json()).version}catch(e){}
+ if(latest&&latest===APP_VERSION){toast('Hai già l’ultima versione ('+APP_VERSION+')');return}
+ toast(latest?'Scarico la versione '+latest+'…':'Ricarico l’app…');
+ try{const reg=navigator.serviceWorker&&(await navigator.serviceWorker.getRegistration());if(reg)await reg.update();if(window.caches)for(const k of await caches.keys())await caches.delete(k)}catch(e){}
+ setTimeout(()=>location.reload(),600)}
 
 /* ---------- sincronizzazione ---------- */
 let syncTimer=null,syncing=false,syncAgain=false;
