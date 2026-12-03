@@ -100,6 +100,8 @@
     <fieldset><legend>Inizio</legend>
       <div class="two"><div><label class="f" for="sD">Data</label><input type="date" id="sD" required></div>
       <div><label class="f" for="sT">Ora</label><input type="time" id="sT"></div></div>
+      <select id="sF" aria-label="Momento della giornata dell’inizio, se l’ora non è nota" style="margin-top:8px"><option value="">Momento della giornata…</option><option value="mattina">Mattina</option><option value="pomeriggio">Pomeriggio</option><option value="sera">Sera</option><option value="notte">Notte</option></select>
+      <p class="muted" style="margin:4px 0 0;font-size:13px">Se non sai l’ora esatta, lascia vuota l’ora e scegli il momento della giornata.</p>
     </fieldset>
     <fieldset><legend>Intensità del dolore</legend>
       <figure class="scale" id="scaleFig" hidden><img id="scaleImg" alt="Scala del dolore Wong-Baker FACES: faccine da 0 (nessun male) a 10 (il peggior male)"><figcaption>Fai indicare la faccina al bambino, poi tocca il numero. Tocca l’immagine per ingrandirla.</figcaption></figure>
@@ -126,7 +128,8 @@
     <fieldset><legend>Fine dei sintomi</legend>
       <label class="check"><input type="checkbox" id="ongoing"> Ancora in corso</label>
       <div class="two" id="endBox"><div><label class="f" for="eD">Data</label><input type="date" id="eD"></div>
-      <div><label class="f" for="eT">Ora</label><input type="time" id="eT"></div></div>
+      <div><label class="f" for="eT">Ora</label><input type="time" id="eT"></div>
+      <select id="eF" aria-label="Momento della giornata della fine, se l’ora non è nota" style="grid-column:1/-1"><option value="">Momento della giornata…</option><option value="mattina">Mattina</option><option value="pomeriggio">Pomeriggio</option><option value="sera">Sera</option><option value="notte">Notte</option></select></div>
     </fieldset>
     <fieldset><legend>Note</legend><textarea id="note" rows="6" placeholder="Tutto quello che può servire alla neurologa: cosa stava facendo, sonno, pasti, schermi, scuola, come è andata la giornata…"></textarea></fieldset>
   </form>

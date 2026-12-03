@@ -175,3 +175,6 @@ textarea{min-height:80px;resize:vertical}
 
 /* correzione iOS: vedi fixBottomBars() in app.js */
 nav.bar,.foot{transform:translateY(var(--vvfix,0px))}
+
+.cal .day .xn{margin-left:3px;font-weight:700;font-size:.85em;opacity:.85}
+#endBox select{margin-top:0}
