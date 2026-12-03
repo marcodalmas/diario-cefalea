@@ -172,3 +172,6 @@ textarea{min-height:80px;resize:vertical}
 .cal .day .pill{width:clamp(9px,12cqw,14px);height:clamp(9px,12cqw,14px);top:clamp(4px,6cqw,9px);right:clamp(4px,6cqw,9px)}
 .cal .day.none .dn,.cal .day:not(:has(.fc)):not(:has(.q)){font-size:clamp(14px,20cqw,20px)}
 .cal .wd{font-size:clamp(12px,1.6vw,14px)}
+
+/* correzione iOS: vedi fixBottomBars() in app.js */
+nav.bar,.foot{transform:translateY(var(--vvfix,0px))}

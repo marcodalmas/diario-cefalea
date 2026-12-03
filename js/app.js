@@ -27,7 +27,7 @@ const STOPS=[[0,[178,190,214]],[1,[255,225,120]],[4,[255,170,70]],[7,[226,70,55]
 const icol=i=>{if(i==null)return 'var(--empty)';let a=STOPS[0],b=STOPS[STOPS.length-1];for(let k=0;k<STOPS.length-1;k++)if(i>=STOPS[k][0]&&i<=STOPS[k+1][0]){a=STOPS[k];b=STOPS[k+1];break}const t=b[0]===a[0]?0:(i-a[0])/(b[0]-a[0]);return 'rgb('+a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*t)).join(',')+')'};
 const iink=i=>i!=null&&i>=6?'#fff':'#1b1f33';
 
-const APP_VERSION='1.0.7';
+const APP_VERSION='1.0.8';
 let EPS=[], PER=[], editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -417,7 +417,14 @@ function renderLock(){gate('<h1>Diario della cefalea</h1><form id="gf" novalidat
  '<p class="err" id="gErr" hidden></p><button class="btn pri big" style="margin-top:14px">Apri</button></form>');
  $('#gf').onsubmit=async e=>{e.preventDefault();try{await app.store.unlock($('#lp').value);await enter()}catch(ex){$('#gErr').hidden=false;$('#gErr').textContent=ex.message}}}
 async function enter(){$('#gate').hidden=true;$('#gate').innerHTML='';$('#appRoot').hidden=false;await loadAll();renderStatus();scheduleSync(300)}
-async function boot(){legend();renderAll();
+// iPhone (app sulla schermata Home): dopo che la tastiera si chiude, iOS a volte lascia la «finestra» più corta
+// e le barre fisse in basso restano a metà schermo. Le riallineo al bordo reale dello schermo.
+function fixBottomBars(){const vv=window.visualViewport;if(!vv)return;const d=Math.round(vv.height+vv.offsetTop-window.innerHeight);
+ document.documentElement.style.setProperty('--vvfix',(Math.abs(d)>1?d:0)+'px')}
+if(window.visualViewport){visualViewport.addEventListener('resize',fixBottomBars);visualViewport.addEventListener('scroll',fixBottomBars)}
+window.addEventListener('resize',fixBottomBars);
+document.addEventListener('focusout',()=>setTimeout(()=>{window.scrollTo(window.scrollX,window.scrollY);fixBottomBars()},120));
+async function boot(){legend();renderAll();fixBottomBars();
  app.store=await new Store().open();
  const meta=await app.store.getMeta();
  if(!meta)renderWelcome();else if(await app.store.tryAutoUnlock())await enter();else renderLock();
