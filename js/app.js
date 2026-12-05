@@ -33,7 +33,7 @@ const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=7?'#fff':'#1b1f33';
 const ZB=';box-shadow:inset 0 0 0 1.5px #c9ccd8';const zb=i=>i===0?ZB:'';
 
-const APP_VERSION='1.6.0';
+const APP_VERSION='1.7.0';
 let EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -163,21 +163,20 @@ function legend(){$('#legend').innerHTML='<div class="bkey">'+BANDS.map((b,k)=>'
  '<div class="lx"><span><i style="background:var(--empty)"></i>nessun mal di testa</span><span><span class="lq">?</span>intensità non indicata (n.d.)</span><span><span class="ldot">'+PILL+'</span>farmaco assunto</span><span>più episodi nello stesso giorno: vale l’intensità più alta</span></div>'+(WBF?'<p class="wbcr">Facce: Wong-Baker FACES® Pain Rating Scale · ©1983 Wong-Baker FACES Foundation · Used with permission.</p>':'')}
 function bars(title,rows,total){const mx=Math.max(1,...rows.map(r=>r[1]));return '<div class="card"><h3>'+esc(title)+'</h3><div class="bars" style="margin-top:10px">'+(rows.length?rows.map(([l,v,c])=>'<div class="bar"><span>'+esc(l)+'</span><span class="tr"><span style="width:'+(v/mx*100)+'%;'+(c?'background:'+c:'')+'"></span></span><em>'+v+'</em></div>').join(''):'<p class="muted">Nessun dato</p>')+'</div></div>'}
 function countBy(eps,fn){const m=new Map();for(const e of eps)for(const k of fn(e)){if(!k)continue;m.set(k,(m.get(k)||0)+1)}return [...m.entries()].sort((a,b)=>b[1]-a[1])}
-function renderSum(){const p=period(),s=stats(p);
- kpis($('#sumKpi'),[[s.n,'episodi'],[s.hd+' / '+s.nd,'giorni con mal di testa'],[of10(fmt1(s.avg)),'intensità media (max '+of10(s.max)+')'],[s.withMed,'episodi con farmaco'],[s.dur==null?'–':fDur(s.dur),'durata media']]);
- const iv=[...Array(11)].map((_,i)=>[i+'/10',s.eps.filter(e=>e.intensita===i).length,icol(i)+zb(i)]).filter(r=>r[1]||true);
+// dati della pagina Riepilogo: usati dall'app e dalla prima pagina del PDF
+function sumData(p){const s=stats(p);
+ const iv=[...Array(11)].map((_,i)=>[i+'/10',s.eps.filter(e=>e.intensita===i).length,i]);
  const fasce=[['Notte 0–6',0,6],['Mattina 6–12',6,12],['Pomeriggio 12–18',12,18],['Sera 18–24',18,24]].map(([l,a,b])=>[l,s.eps.filter(e=>{const k=epKey(e);if(e.start.length<11&&(!FH[e.fasciaInizio]||e.fasciaInizio==='tutto il giorno'))return false;const h=+k.slice(11,13);return h>=a&&h<b}).length]);
  const meds=countBy(s.eps,e=>medsOf(e).map(m=>cap(m.nome.trim().toLowerCase())));
  const nomed=s.eps.filter(e=>!medsOf(e).length).length;
- $('#sumBlocks').innerHTML=bars('Intensità (0–10)',iv)+bars('Ora di inizio',fasce)+
-  bars('Farmaci',[...meds,['Senza farmaco',nomed,'var(--mut)']])+
-  bars('Sintomi associati',countBy(s.eps,e=>(e.associati||[]).map(short)))+
-  bars('Sede',countBy(s.eps,e=>(e.sede||[]).map(short)))+
-  bars('Interferenza',countBy(s.eps,e=>[e.interferenza?short(e.interferenza):'']));
  const ms=[];let d=pDate(p.from);d=new Date(d.getFullYear(),d.getMonth(),1);const end=pDate(p.to);
  while(d<=end){const k=dkey(d).slice(0,7);const eps=s.eps.filter(e=>e.start.startsWith(k));const dm=dayMap(eps);const iv2=eps.map(e=>e.intensita).filter(v=>v!=null);
   ms.push([cap(MESI[d.getMonth()])+' '+d.getFullYear(),eps.length,Object.keys(dm).filter(x=>x.startsWith(k)).length,iv2.length?of10(fmt1(iv2.reduce((a,b)=>a+b,0)/iv2.length)):'–',iv2.length?of10(Math.max(...iv2)):'–',eps.filter(e=>medsOf(e).length).length]);d=new Date(d.getFullYear(),d.getMonth()+1,1)}
- $('#monthTbl').innerHTML='<thead><tr><th>Mese</th><th class="n">Episodi</th><th class="n">Giorni</th><th class="n">Media</th><th class="n">Max</th><th class="n">Con farmaco</th></tr></thead><tbody>'+ms.reverse().map(r=>'<tr><td>'+esc(r[0])+'</td>'+r.slice(1).map(v=>'<td class="n">'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody>'}
+ return {s,blocks:[['Intensità (0–10)',iv,true],['Ora di inizio',fasce],['Farmaci',[...meds,['Senza farmaco',nomed,'none']]],['Sintomi associati',countBy(s.eps,e=>(e.associati||[]).map(short))],['Sede',countBy(s.eps,e=>(e.sede||[]).map(short))],['Interferenza',countBy(s.eps,e=>[e.interferenza?short(e.interferenza):''])]],ms}}
+function renderSum(){const p=period(),D=sumData(p),s=D.s;
+ kpis($('#sumKpi'),[[s.n,'episodi'],[s.hd+' / '+s.nd,'giorni con mal di testa'],[of10(fmt1(s.avg)),'intensità media (max '+of10(s.max)+')'],[s.withMed,'episodi con farmaco'],[s.dur==null?'–':fDur(s.dur),'durata media']]);
+ $('#sumBlocks').innerHTML=D.blocks.map(([t,rows,isI])=>bars(t,rows.map(r=>[r[0],r[1],isI?icol(r[2])+zb(r[2]):(r[2]==='none'?'var(--mut)':'')]))).join('');
+ $('#monthTbl').innerHTML='<thead><tr><th>Mese</th><th class="n">Episodi</th><th class="n">Giorni</th><th class="n">Media</th><th class="n">Max</th><th class="n">Con farmaco</th></tr></thead><tbody>'+D.ms.slice().reverse().map(r=>'<tr><td>'+esc(r[0])+'</td>'+r.slice(1).map(v=>'<td class="n">'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody>'}
 function renderExp(){const p=period();const ep=$('#ePeriod');ep.innerHTML=$('#preset').innerHTML;ep.value=$('#preset').value;
  const eps=EPS.filter(e=>inP(e,p)).sort(byKey);const nm=$('#oNote').value,note=nm==='col';const dm=diaryDays(eps,p,nm);const nums=noteNums(eps,dm);
  const cols=['Data e ora inizio cefalea','Sintomi che anticipano la cefalea','Intensità del dolore','Sede del dolore','Tipo di dolore*','Sintomi associati°','Interferenza con le attività','Assunzione di farmaci (quali?)','Data e ora fine dei sintomi'].concat(note?['Note']:[]);
@@ -213,6 +212,8 @@ $('#preset').addEventListener('change',()=>{const c=$('#preset').value==='custom
 ['#pFrom','#pTo'].forEach(s=>$(s).addEventListener('change',renderSum));
 $('#ePeriod').addEventListener('change',()=>{$('#preset').value=$('#ePeriod').value;$('#preset').dispatchEvent(new Event('change'));if($('#preset').value==='custom')show('sum');else renderExp()});
 $('#oNote').addEventListener('change',renderExp);
+try{const m=localStorage.getItem('dc.mpp');if(m&&/^[1-6]$/.test(m))$('#oMpp').value=m}catch(e){}
+$('#oMpp').addEventListener('change',()=>{try{localStorage.setItem('dc.mpp',$('#oMpp').value)}catch(e){}});
 let setT;function saveSet(){SET.nome=$('#sName').value.trim();SET.dest=$('#sDest').value.trim();renderAll();clearTimeout(setT);setT=setTimeout(async()=>{try{await app.store.put('cfg:main',{nome:SET.nome,dest:SET.dest});scheduleSync(1500)}catch(err){toast('Impostazioni non salvate')}},800)}
 $('#sName').addEventListener('input',saveSet);$('#sDest').addEventListener('input',saveSet);
 
@@ -319,7 +320,7 @@ async function facePNGs(){if(WBF)return WBF.slice();const out=[];for(let k=0;k<6
 $('#pdfBtn').onclick=async()=>{const b=$('#pdfBtn');b.disabled=true;b.textContent='Preparo il PDF…';
  try{const J=await loadJsPDF();const p=period();const eps=EPS.filter(e=>inP(e,p)).sort(byKey);
   let faces=null;try{faces=await facePNGs();faces.pill=await svgPNG(PILL.replace('<svg ','<svg color="#1b1f33" '));faces.pillW=await svgPNG(PILL.replace('<svg ','<svg color="#ffffff" '))}catch(e){}
-  const doc=buildPDF(J,{faces,wb:!!(WBF&&faces),eps,from:p.from,to:p.to,nome:SET.nome,dest:SET.dest,summary:$('#oSum').checked,noteMode:$('#oNote').value,...(()=>{const nm=$('#oNote').value,dm=diaryDays(eps,p,nm);return{nums:noteNums(eps,dm),app:appendix(eps,dm,nm,nm==='none'?[]:perIn(p))}})(),stats:stats(p),dayMap:dayMap(eps),today:today()});
+  const doc=buildPDF(J,{faces,wb:!!(WBF&&faces),eps,from:p.from,to:p.to,nome:SET.nome,dest:SET.dest,summary:$('#oSum').checked,mpp:+$('#oMpp').value||2,noteMode:$('#oNote').value,...(()=>{const nm=$('#oNote').value,dm=diaryDays(eps,p,nm);return{nums:noteNums(eps,dm),app:appendix(eps,dm,nm,nm==='none'?[]:perIn(p))}})(),stats:stats(p),sumd:sumData(p),dayMap:dayMap(eps),today:today()});
   await save('Diario cefalea '+(SET.nome||'')+' '+p.from+' - '+p.to+'.pdf',doc.output('blob'),'application/pdf')}
  catch(err){toast('Non riesco a creare il PDF: '+(err&&err.message||'riprova'))}
  finally{b.disabled=false;b.textContent='Scarica PDF'}};
@@ -350,20 +351,43 @@ function buildPDF(JsPDF,o){
  if(o.summary){head();const s=o.stats;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Riepilogo del periodo',M,TOP);
   const k=[[String(s.n),'episodi'],[s.hd+' / '+s.nd,'giorni con mal di testa'],[of10(fmt1(s.avg)),'intensità media'],[of10(s.max),'intensità massima'],[String(s.withMed),'episodi con farmaco'],[s.dur==null?'–':fDur(s.dur),'durata media']];
   const kw=TW/k.length;k.forEach(([v,l],i)=>{const x=M+i*kw;doc.setFillColor(242,243,249);doc.roundedRect(x,TOP+3,kw-3,17,2,2,'F');doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(v,x+3,TOP+11.5);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(80);doc.text(l,x+3,TOP+16.5);doc.setTextColor(20)});
-  const meds=new Map();for(const e of o.eps)for(const m of medsOf(e)){const n=cap(m.nome.trim().toLowerCase());meds.set(n,(meds.get(n)||0)+1)}
-  doc.setFontSize(8.5);doc.text('Farmaci assunti: '+(meds.size?[...meds].map(([n,c])=>n+' ('+c+' '+(c===1?'volta':'volte')+')').join(', '):'nessuno'),M,TOP+26);
+  // prima pagina: solo il riepilogo (come la pagina Riepilogo dell'app); i calendari partono dalla pagina seguente
+  {const D=o.sumd,bx0=M,by0=TOP+28,LW=TW*0.68,bw3=(LW-8)/3,bh=(BODY_END-by0-6)/2;
+   D.blocks.forEach(([t,rows,isI],bi)=>{const bx=bx0+(bi%3)*(bw3+4),by=by0+Math.floor(bi/3)*(bh+6);doc.setDrawColor(225,227,236);doc.setLineWidth(.3);doc.roundedRect(bx,by,bw3,bh,2,2,'S');
+    doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(20);doc.text(t,bx+3,by+6);doc.setFont('helvetica','normal');
+    if(!rows.length){doc.setFontSize(8);doc.setTextColor(120);doc.text('Nessun dato',bx+3,by+12);doc.setTextColor(20);return}
+    const rr=rows.slice(0,11),rh=Math.min(5.2,(bh-11)/rr.length),mx=Math.max(1,...rr.map(r=>r[1])),lw=isI?10:Math.min(34,bw3*.42),tx=bx+3+lw,tw=bw3-6-lw-8;
+    rr.forEach((r,ri)=>{const yy=by+10+ri*rh;doc.setFontSize(7.5);doc.setTextColor(40);doc.text(doc.splitTextToSize(String(r[0]),lw-1)[0],bx+3,yy+rh*.68);
+     doc.setFillColor(238,239,245);doc.roundedRect(tx,yy+rh*.18,tw,rh*.64,1,1,'F');
+     if(r[1]){const c=isI?RGB(r[2]):(r[2]==='none'?[150,154,170]:[53,64,168]);doc.setFillColor(c[0],c[1],c[2]);doc.roundedRect(tx,yy+rh*.18,Math.max(1.2,tw*r[1]/mx),rh*.64,1,1,isI&&r[2]===0?(doc.setDrawColor(201,204,216),'FD'):'F')}
+     doc.setTextColor(20);doc.text(String(r[1]),bx+bw3-3,yy+rh*.68,{align:'right'})})});
+   const tx0=M+LW+6,tW=TW-LW-6,cwM=[tW*.34,tW*.13,tW*.13,tW*.14,tW*.12,tW*.14];let ty=by0;
+   doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('Mese per mese',tx0,ty+6);ty+=10;
+   const hdr=['Mese','Episodi','Giorni','Media','Max','Farmaco'];doc.setFontSize(7);doc.setTextColor(90);let xx=tx0;hdr.forEach((h,hi)=>{doc.text(h,hi?xx+cwM[hi]-1:xx,ty,{align:hi?'right':'left'});xx+=cwM[hi]});
+   doc.setDrawColor(200);doc.line(tx0,ty+1.5,tx0+tW,ty+1.5);doc.setFont('helvetica','normal');doc.setTextColor(20);ty+=5.5;
+   const rowsM=D.ms,rhM=Math.min(5.5,(BODY_END-ty-2)/Math.max(1,rowsM.length));
+   rowsM.forEach(r=>{let x2=tx0;doc.setFontSize(7.5);r.forEach((v,vi)=>{doc.text(String(v),vi?x2+cwM[vi]-1:x2,ty,{align:vi?'right':'left'});x2+=cwM[vi]});doc.setDrawColor(235);doc.line(tx0,ty+1.6,tx0+tW,ty+1.6);ty+=rhM});
+   doc.setDrawColor(90);doc.setLineWidth(.3)}
+  foot();doc.addPage();head();
   const months=[];let d=pDate(o.from);d=new Date(d.getFullYear(),d.getMonth(),1);while(d<=pDate(o.to)){months.push(new Date(d));d=new Date(d.getFullYear(),d.getMonth()+1,1)}
-  const cw=11.6,ch=9,bw=7*cw,gap=(TW-3*bw)/2;let y=TOP+32,col=0;
-  for(const md of months){if(col===3){col=0;y+=ch*7+12}if(y+ch*7+8>KEY_TOP){keyFoot();doc.addPage();head();y=TOP;col=0}
-   const x=M+col*(bw+gap),yy=md.getFullYear(),mo=md.getMonth();doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(cap(MESI[mo])+' '+yy,x,y);
-   doc.setFont('helvetica','normal');doc.setFontSize(7);['Lu','Ma','Me','Gi','Ve','Sa','Do'].forEach((w,i)=>doc.text(w,x+i*cw+cw/2,y+4.5,{align:'center'}));
+  // mesi per pagina scelti nell'esportazione (1-6): colonne e righe, caselle dimensionate per riempire la pagina
+  const n=Math.min(6,Math.max(1,o.mpp||2)),cols=n<=3?n:(n===4?2:3),rows=Math.ceil(n/cols),gX=12,gY=8,hH=8.5;
+  const avail=KEY_TOP-TOP-14,chH=(avail-(rows-1)*gY-rows*hH)/(6*rows),cwW=(TW-(cols-1)*gX)/(7*cols);
+  const cw=Math.min(cwW,chH*1.35),ch=Math.min(chH,cw*0.85),bw=7*cw,mH=hH+6*ch,kk=ch/15;
+  const y0=TOP+4,rows1=rows;
+  let page=0,slot=0,capN=cols*rows1;if(!capN){keyFoot();doc.addPage();head();page=1;capN=cols*rows}
+  for(const md of months){if(slot>=capN){keyFoot();doc.addPage();head();page++;slot=0;capN=cols*rows}
+   const col=slot%cols,rw=Math.floor(slot/cols),y=(page===0?y0:TOP+4)+rw*(mH+gY);slot++;
+   const x=M+col*(bw+gX),yy=md.getFullYear(),mo=md.getMonth();doc.setFont('helvetica','bold');doc.setFontSize(kk<.8?10:12);doc.text(cap(MESI[mo])+' '+yy,x,y);
+   doc.setFont('helvetica','normal');doc.setFontSize(kk<.8?7:8.5);['Lu','Ma','Me','Gi','Ve','Sa','Do'].forEach((w,i)=>doc.text(w,x+i*cw+cw/2,y+5.3,{align:'center'}));
    const st=(new Date(yy,mo,1).getDay()+6)%7,nd=new Date(yy,mo+1,0).getDate();
-   for(let dd=1;dd<=nd;dd++){const pos=st+dd-1,cx=x+(pos%7)*cw,cy=y+6+Math.floor(pos/7)*ch;const key=yy+'-'+pad(mo+1)+'-'+pad(dd);const ob=o.dayMap[key];const inside=key>=o.from&&key<=o.to;
+   for(let dd=1;dd<=nd;dd++){const pos=st+dd-1,cx=x+(pos%7)*cw,cy=y+hH-1+Math.floor(pos/7)*ch;const key=yy+'-'+pad(mo+1)+'-'+pad(dd);const ob=o.dayMap[key];const inside=key>=o.from&&key<=o.to;
     if(ob){const c=RGB(ob.max);doc.setFillColor(c[0],c[1],c[2])}else doc.setFillColor(inside?240:250,inside?241:250,inside?246:250);
     doc.roundedRect(cx+.4,cy+.4,cw-.8,ch-.8,1,1,ob&&ob.max===0?(doc.setDrawColor(201,204,216),doc.setLineWidth(.3),'FD'):'F');const dark=ob&&ob.max!=null&&ob.max>=7;doc.setTextColor(dark?255:(inside?40:170));
-    doc.setFontSize(6);doc.text(String(dd),cx+1.4,cy+3);if(ob){doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setFontSize(ob.max==null?8:7);doc.text(ob.max==null?'·':ob.max+'/10',cx+cw-1.2,cy+ch-1.4,{align:'right'});doc.setFont('helvetica','normal')}
-    if(ob&&ob.max!=null&&o.faces)doc.addImage(o.faces[bandOf(ob.max)],'PNG',cx+0.9,cy+ch-5,4.2,4.2);if(ob&&ob.med){if(o.faces&&o.faces.pill)doc.addImage(ob.max!=null&&ob.max>=7?o.faces.pillW:o.faces.pill,'PNG',cx+cw-3.5,cy+0.95,2.5,2.5);else{doc.setFillColor(53,64,168);doc.circle(cx+cw-1.8,cy+1.8,0.9,'F')}}doc.setTextColor(20)}
-   col++}
+    doc.setFont('helvetica',ob?'bold':'normal');doc.setFontSize(Math.min(11,Math.max(5.5,8*kk)));doc.text(String(dd),cx+Math.max(1,1.6*kk),cy+Math.max(2.4,3.6*kk));doc.setFont('helvetica','normal');
+    if(ob){const fs=ch*.41,fx=cx+cw/2-fs/2,fy=cy+ch*.273;if(ob.max!=null&&o.faces)doc.addImage(o.faces[bandOf(ob.max)],'PNG',fx,fy,fs,fs);doc.setFont('helvetica','bold');doc.setFontSize(Math.min(13,Math.max(6,9*kk)));doc.text(ob.max==null?'n.d.':ob.max+'/10',cx+cw/2,cy+ch-Math.max(.8,1.3*kk),{align:'center'});doc.setFont('helvetica','normal')}
+    if(ob&&ob.med){const ps=Math.max(2.3,3.4*kk);if(o.faces&&o.faces.pill)doc.addImage(ob.max!=null&&ob.max>=7?o.faces.pillW:o.faces.pill,'PNG',cx+cw-ps-1.2*kk,cy+.9*kk,ps,ps);else{doc.setFillColor(53,64,168);doc.circle(cx+cw-2.4*kk,cy+2.4*kk,1.1*kk,'F')}}doc.setTextColor(20)}
+   }
     keyFoot();first=false}
  const NOTECOL=o.noteMode==='col',nums=o.nums||new Map();
  const cols=NOTECOL?[['Data e ora inizio cefalea',25],['Sintomi che anticipano la cefalea',27],['Intensità del dolore',20],['Sede del dolore',26],['Tipo di dolore*',19],['Sintomi associati°',27],['Interferenza con le attività',28],['Assunzione di farmaci (quali?)',41],['Data e ora fine dei sintomi',25],['Note',39]]
