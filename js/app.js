@@ -33,7 +33,7 @@ const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=7?'#fff':'#1b1f33';
 const ZB=';box-shadow:inset 0 0 0 1.5px #c9ccd8';const zb=i=>i===0?ZB:'';
 
-const APP_VERSION='1.5.2';
+const APP_VERSION='1.6.0';
 let EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -65,7 +65,7 @@ async function cropFaces(src){const img=new Image();img.src=src;await img.decode
 async function prepWBF(){const src=SCALE&&SCALE.src||null;if(src===WBsrc)return;WBsrc=src;let r=null;if(src){try{r=await cropFaces(src)}catch(e){r=null}}if(WBsrc!==src)return;WBF=r;try{legend();renderCal()}catch(e){}}
 function showScale(){prepWBF();const f=$('#scaleFig'),on=!!(SCALE&&SCALE.src);if(on){$('#scaleImg').src=SCALE.src;f.hidden=false}else{f.hidden=true;$('#scaleImg').removeAttribute('src')}$('#scaleHint').hidden=on}
 $('#fScale2').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(f){try{await loadScale(f)}catch(ex){toast(ex.message)}}e.target.value=''});
-async function loadAll(){const st=await app.store.loadState();SCALE=(st.img&&st.img.scale)||null;showScale();EPS=[...st.eps.values()].filter(validEp);PER=[...st.pers.values()].filter(validPer);DAYS=new Map([...st.days].filter(([k,v])=>/^\d{4}-\d\d-\d\d$/.test(k)&&v&&typeof v.testo==='string'));MIGR=!!st.cfg.diario;
+async function loadAll(){const st=await app.store.loadState();SCALE=(st.img&&st.img.scale)||null;showScale();EPS=[...st.eps.values()].filter(validEp);PER=[...st.pers.values()].filter(validPer);DAYS=new Map([...st.days].filter(([k,v])=>/^\d{4}-\d\d-\d\d$/.test(k)&&v&&typeof v.testo==='string'));MIGR=!!st.cfg.diario;BK.freq=st.cfg.bkFreq||'week';BK.last=+st.cfg.bkLast||0;
  SET.nome=st.cfg.nome??SET.nome;SET.dest=st.cfg.dest??SET.dest;if(document.activeElement!==$('#sName'))$('#sName').value=SET.nome;if(document.activeElement!==$('#sDest'))$('#sDest').value=SET.dest;renderAll()}
 const short=s=>s.replace(/ \(.*\)$/,'').replace(/ –.*$/,'');
 
@@ -411,11 +411,15 @@ function renderSettings(){const c=app.sync.cfg,on=app.sync.loggedIn;
   '<p class="muted" style="margin:0 0 8px">'+EPS.length+' episodi e '+PER.length+' note di periodo su questo dispositivo.</p>'+
   '<div class="row"><label class="btn" for="fImp" style="display:inline-flex;align-items:center">Importa dati (JSON)</label><input type="file" id="fImp" accept=".json,application/json" hidden>'+
   '<button class="btn" id="sExp" type="button">Esporta dati leggibili</button></div>'+
-  '<div class="row" style="margin-top:8px"><button class="btn" id="sBak" type="button">Salva backup cifrato</button><label class="btn" for="fBak" style="display:inline-flex;align-items:center">Ripristina backup</label><input type="file" id="fBak" accept=".json,application/json" hidden></div>'+
-  '<p class="muted" style="margin:8px 0 0">Il backup cifrato si apre solo con la password dell’archivio. I dati leggibili e il CSV invece non sono cifrati: conservali con cura.</p>'+
+  '<p class="muted" style="margin:10px 0 0">I dati leggibili e il CSV non sono cifrati: conservali con cura.</p>'+
+  '</fieldset><fieldset><legend>Backup</legend>'+
+  '<p class="muted" style="margin:0 0 8px">'+(bkLast()?'Ultimo backup '+agoTxt(bkLast()):'Nessun backup ancora')+'. Il backup è cifrato con la password dell’archivio e si chiama sempre «'+BK_FILE+'»: su iPhone scegli «Salva su File», sempre nella stessa cartella di iCloud Drive, e sostituisce il precedente.</p>'+
+  '<label class="f" for="sBkFreq">Promemoria backup</label><select id="sBkFreq">'+BK_FREQ.map(([k,l])=>'<option value="'+k+'"'+(BK.freq===k?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
+  '<p class="muted" style="margin:6px 0 8px">Quando è il momento, all’apertura dell’app compare l’avviso «Esegui backup ora».</p>'+
+  '<div class="row"><button class="btn pri" id="sBak" type="button">Salva backup cifrato</button><label class="btn" for="fBak" style="display:inline-flex;align-items:center">Ripristina backup</label><input type="file" id="fBak" accept=".json,application/json" hidden></div>'+
   '</fieldset><fieldset><legend>Scala del dolore</legend>'+(SCALE?'<img class="scthumb" src="'+esc(SCALE.src)+'" alt="Scala del dolore caricata"><p class="muted" style="margin:6px 0 8px">'+esc(SCALE.nome||'')+' · mostrata nella scheda dell’episodio, sopra i numeri.</p>':'<p class="muted" style="margin:0 0 8px">Carica l’immagine della scala che usi con la neurologa (per esempio quella scaricata dal sito Wong-Baker FACES per uso personale). Viene mostrata così com’è, resta cifrata sui tuoi dispositivi e nel tuo database e non viene pubblicata.</p>')+
   '<div class="row"><label class="btn" for="fScale" style="display:inline-flex;align-items:center">'+(SCALE?'Sostituisci immagine':'Carica la scala del dolore')+'</label><input type="file" id="fScale" accept="image/png,image/jpeg,image/webp" hidden>'+(SCALE?'<button class="btn del" id="sScaleDel" type="button">Rimuovi</button>':'')+'</div>'+
-  '</fieldset><fieldset><legend>Questo dispositivo</legend><div class="row"><button class="btn" id="sLock" type="button">Blocca con la password</button><button class="btn del" id="sWipe" type="button">Cancella i dati da questo dispositivo</button></div>'+
+  '</fieldset><fieldset><legend>Questo dispositivo</legend><p class="muted" style="margin:0 0 8px">L’app chiede la password dell’archivio a ogni apertura e si blocca da sola dopo 15 minuti in background.</p><div class="row"><button class="btn" id="sLock" type="button">Blocca ora</button><button class="btn del" id="sWipe" type="button">Cancella i dati da questo dispositivo</button></div>'+
   '<p class="muted" style="margin:8px 0 0">«Cancella» toglie il diario solo da qui: resta nel database e sugli altri dispositivi.</p></fieldset>'+'<p class="muted" style="margin:18px 0 0;text-align:center">Diario delle cefalee · versione '+APP_VERSION+'<br><button class="more" id="sUpd" type="button" style="padding:6px 0 0">Cerca aggiornamenti</button></p>'}
 $('#gear').onclick=openSettings;$('#sClose').onclick=closeSettings;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ssheet').classList.contains('on'))closeSettings()});
@@ -433,11 +437,12 @@ $('#ssheet').addEventListener('click',async e=>{const t=e.target.closest('button
  if(t.id==='sOut'){app.sync.signOut();app.status={state:'off',msg:''};renderStatus();renderSettings()}
  if(t.id==='sExp'){const data={app:'diario-cefalea',tipo:'dati-leggibili',esportato:new Date().toISOString(),impostazioni:{nome:SET.nome,dest:SET.dest},episodi:EPS.slice().sort(byKey),periodi:PER.slice().sort((a,b)=>a.from.localeCompare(b.from)),giorni:[...DAYS.values()].sort((a,b)=>a.data.localeCompare(b.data)).map(o=>({data:o.data,testo:o.testo}))};
   await save('Diario cefalea - dati leggibili '+today()+'.json',JSON.stringify(data,null,1),'application/json')}
- if(t.id==='sBak'){const b=await app.store.exportBackup();await save('Diario cefalea - backup cifrato '+today()+'.json',JSON.stringify(b),'application/json')}
- if(t.id==='sLock'){try{await app.store.setKV('key',null)}catch(x){}app.store.lock();closeSettings();renderLock()}
+ if(t.id==='sBak'){await exportBackup()}
+ if(t.id==='sLock'){lockApp()}
  if(t.id==='sWipe'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='Tocca ancora: cancello da questo dispositivo';setTimeout(()=>{t.dataset.arm='';t.textContent='Cancella i dati da questo dispositivo'},5000);return}
   app.sync.signOut();await app.store.wipe();location.reload()}});
-$('#ssheet').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+$('#ssheet').addEventListener('change',async e=>{if(e.target.id==='sBkFreq'){BK.freq=e.target.value;localStorage.removeItem(LS_SNZ);await putBk();showBkRem();toast('Promemoria aggiornato');return}
+ const f=e.target.files&&e.target.files[0];if(!f)return;
  if(e.target.id==='fScale'){try{await loadScale(f)}catch(ex){toast(ex.message)}e.target.value='';renderSettings();return}
  try{const data=JSON.parse(await f.text());
   if(e.target.id==='fImp')await importReadable(data);
@@ -535,7 +540,7 @@ function renderJoin(){gate('<h1>Collega questo dispositivo</h1><p class="muted">
 function renderLock(){gate('<h1>Diario delle cefalee</h1><form id="gf" novalidate><label class="f" for="lp">Password dell’archivio</label><input type="password" id="lp" autocomplete="current-password">'+
  '<p class="err" id="gErr" hidden></p><button class="btn pri big" style="margin-top:14px">Apri</button></form>');
  $('#gf').onsubmit=async e=>{e.preventDefault();try{await app.store.unlock($('#lp').value);await enter()}catch(ex){$('#gErr').hidden=false;$('#gErr').textContent=ex.message}}}
-async function enter(){$('#gate').hidden=true;$('#gate').innerHTML='';$('#appRoot').hidden=false;await loadAll();renderStatus();scheduleSync(300)}
+async function enter(){$('#gate').hidden=true;$('#gate').innerHTML='';$('#appRoot').hidden=false;await loadAll();renderStatus();showBkRem();scheduleSync(300)}
 // iPhone (app sulla schermata Home): dopo che la tastiera si chiude, iOS a volte lascia la «finestra» più corta
 // e le barre fisse in basso restano a metà schermo. Le riallineo al bordo reale dello schermo.
 function fixBottomBars(){const vv=window.visualViewport;if(!vv)return;const d=Math.round(vv.height+vv.offsetTop-window.innerHeight);
@@ -543,11 +548,32 @@ function fixBottomBars(){const vv=window.visualViewport;if(!vv)return;const d=Ma
 if(window.visualViewport){visualViewport.addEventListener('resize',fixBottomBars);visualViewport.addEventListener('scroll',fixBottomBars)}
 window.addEventListener('resize',fixBottomBars);
 document.addEventListener('focusout',()=>setTimeout(()=>{window.scrollTo(window.scrollX,window.scrollY);fixBottomBars()},120));
+// ---- Backup con promemoria (come in The Ledger) ----
+const BK_FREQ=[['day','Ogni giorno',1],['week','Ogni settimana',7],['2weeks','Ogni due settimane',14],['month','Ogni mese',30],['never','Mai',0]];
+const BK_FILE='diario-cefalee-backup.json',LS_BK='dc.lastBackup',LS_SNZ='dc.backupSnooze';let BK={freq:'week',last:0};
+function bkLast(){return Math.max(+localStorage.getItem(LS_BK)||0,+BK.last||0)}
+function agoTxt(t){const d=Math.floor((Date.now()-t)/864e5);return d<=0?'oggi':d===1?'ieri':d+' giorni fa'}
+function backupDue(){const f=BK_FREQ.find(x=>x[0]===BK.freq)||BK_FREQ[1];if(!f[2]||!EPS.length)return false;if(Date.now()<(+localStorage.getItem(LS_SNZ)||0))return false;
+ const last=bkLast();if(!last)return true;const due=new Date(last);due.setHours(0,0,0,0);due.setDate(due.getDate()+f[2]);return Date.now()>=due.getTime()}
+function showBkRem(){const el=$('#bkrem');if(!el)return;if(!app.store||!app.store.key||!backupDue()){el.hidden=true;el.innerHTML='';return}const last=bkLast();
+ el.innerHTML='<div class="in"><div><b>È ora di fare il backup</b><br><span>'+(last?'Ultimo backup '+agoTxt(last):'Non hai ancora fatto un backup')+'.</span></div><div class="row"><button class="btn" type="button" id="bkLater">Più tardi</button><button class="btn pri" type="button" id="bkNow">Esegui backup ora</button></div></div>';el.hidden=false}
+async function putBk(){try{await app.store.put('cfg:backup',{bkFreq:BK.freq,bkLast:BK.last});scheduleSync(1500)}catch(e){}}
+async function exportBackup(){const data=await app.store.exportBackup();const blob=new Blob([JSON.stringify(data)],{type:'application/json'});const file=new File([blob],BK_FILE,{type:'application/json'});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})&&matchMedia('(pointer: coarse)').matches)await navigator.share({files:[file],title:'Backup del Diario delle cefalee'});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=BK_FILE;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}}
+ catch(e){if(e&&e.name==='AbortError')return;toast('Backup non riuscito');return}
+ const now=Date.now();localStorage.setItem(LS_BK,String(now));localStorage.removeItem(LS_SNZ);BK.last=now;await putBk();showBkRem();toast('Backup pronto');if($('#ssheet').classList.contains('on'))renderSettings()}
+document.addEventListener('click',e=>{if(e.target.id==='bkNow')exportBackup();if(e.target.id==='bkLater'){const t=new Date();t.setHours(24,0,0,0);localStorage.setItem(LS_SNZ,String(t.getTime()));showBkRem()}});
+// ---- Blocco: password a ogni apertura e dopo 15 minuti in background ----
+let hiddenAt=0;
+function lockApp(){try{app.store.lock()}catch(e){}location.reload()}
 async function boot(){legend();renderAll();fixBottomBars();
  app.store=await new Store().open();
  const meta=await app.store.getMeta();
- if(!meta)renderWelcome();else if(await app.store.tryAutoUnlock())await enter();else renderLock();
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&app.store.key)scheduleSync(200)});
+ try{await app.store.setKV('key',null)}catch(e){}
+ if(!meta)renderWelcome();else renderLock();
+ $('#lockBtn').onclick=lockApp;
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();return}if(!app.store.key)return;if(hiddenAt&&Date.now()-hiddenAt>15*60000){lockApp();return}scheduleSync(200)});
  setInterval(()=>{if(app.store.key&&!document.hidden)scheduleSync(0)},5*60000);
  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
 boot().catch(e=>{gate('<h1>Qualcosa non va</h1><p>'+esc(e.message)+'</p>')});

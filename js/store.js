@@ -115,7 +115,8 @@ export class Store {
   }
 
   // La chiave non è esportabile: si può conservare in IndexedDB ma non leggerne il contenuto.
-  async rememberKey() { try { await this.setKV('key', this.key); } catch { /* il browser non lo consente: si chiederà la password */ } }
+  // La password si chiede a ogni apertura: la chiave non resta sul dispositivo (e si cancella quella salvata dalle versioni precedenti).
+  async rememberKey() { try { await this.setKV('key', null); } catch { /* niente da cancellare */ } }
   async tryAutoUnlock() {
     const meta = await this.getMeta();
     if (!meta) return false;

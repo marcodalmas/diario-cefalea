@@ -241,3 +241,9 @@ nav.bar,.foot{transform:translateY(var(--vvfix,0px))}
 .two>*,.med>*,.liam>*{min-width:0}
 input[type=date],input[type=time]{display:block;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
+/* avviso backup */
+.bkrem{background:#fff6e0;border-bottom:1px solid #f0d9a0}
+.bkrem .in{max-width:720px;margin:0 auto;padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:15px}
+.bkrem .in span{font-size:13px;color:#6b5a2a}
+.bkrem .row{margin:0;gap:8px}
+.top .tr{gap:8px}

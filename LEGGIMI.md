@@ -39,7 +39,7 @@ Puoi usare lo stesso progetto Supabase del Bilancio («The Ledger»): la tabella
 
 **Sugli altri dispositivi** (per esempio l'iPhone): «Ho già il diario su un altro dispositivo» → stessi dati del database + password dell'archivio.
 
-La password dell'archivio viene chiesta solo la prima volta su ogni dispositivo.
+La password dell'archivio viene chiesta **a ogni apertura**; l'app si blocca da sola dopo 15 minuti in background e con il lucchetto in alto.
 
 ## 4. Il resoconto per la neurologa
 
@@ -58,7 +58,7 @@ Consigliato: crea un utente solo per il diario, così chi altro usa il diario no
 
 ## Backup
 
-Impostazioni → **Salva backup cifrato** → su iPhone «Salva su File» → iCloud Drive. Si ripristina con la password dell'archivio, anche senza Supabase. «Esporta dati leggibili» crea un JSON non cifrato con tutto il diario.
+Impostazioni → **Backup** → «Salva backup cifrato» → su iPhone «Salva su File» → iCloud Drive, sempre nella stessa cartella: il file si chiama sempre `diario-cefalee-backup.json` e sostituisce il precedente. Nelle stesse impostazioni scegli ogni quanto ricevere il promemoria (predefinito: ogni settimana); quando è il momento, all'apertura compare «Esegui backup ora». Si ripristina con la password dell'archivio, anche senza Supabase. «Esporta dati leggibili» crea un JSON non cifrato con tutto il diario.
 
 **Piano gratuito di Supabase:** se per una settimana nessun dispositivo sincronizza, il progetto va in pausa; l'app continua a funzionare con i dati locali e lo riattivi dalla dashboard con un clic. Il Bilancio e il Kanban, se sono sullo stesso progetto, lo tengono attivo.
 
