@@ -66,6 +66,13 @@
   <div class="card" style="margin-top:12px"><h3>Mese per mese</h3><div style="overflow-x:auto;margin-top:8px"><table id="monthTbl"></table></div></div>
 </div></section>
 
+<section class="view" id="v-ter"><div class="wrap">
+  <h2>Terapie e integratori</h2>
+  <p class="muted">Quello che prende in modo continuativo per un periodo, come un integratore o una terapia di profilassi. I farmaci presi al bisogno durante una crisi si registrano nell’episodio.</p>
+  <button class="btn pri big" id="newTer">+ Aggiungi terapia o integratore</button>
+  <div id="terList"></div>
+</div></section>
+
 <section class="view" id="v-exp"><div class="wrap">
   <h2>Resoconto per la neurologa</h2>
   <p class="muted">Stesse colonne del foglio cartaceo, 9 righe per pagina, pagine numerate. Il periodo è quello scelto in Riepilogo.</p>
@@ -93,6 +100,7 @@
   <button data-v="diario" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h11a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 8h7M8 12h7M8 16h4"/></svg>Diario</button>
   <button data-v="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
   <button data-v="sum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Riepilogo</button>
+  <button data-v="ter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><g transform="rotate(-45 12 12)"><rect x="2" y="8" width="20" height="8" rx="4"/><path d="M12 8v8"/></g></svg>Terapie</button>
   <button data-v="exp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Esporta</button>
 </nav>
 
@@ -139,6 +147,18 @@
       <div class="dlink"><span><b>Diario del giorno</b><br><span class="muted" id="dlinkSub"></span></span><button class="btn" type="button" id="dlinkBtn">Apri</button></div></fieldset>
   </form>
   <div class="foot"><div class="in"><button class="btn del" id="fDel" type="button">Elimina</button><button class="btn pri" id="fSave" type="button">Salva</button></div></div>
+</div>
+<div class="sheet" id="tsheet" role="dialog" aria-modal="true" aria-labelledby="tTitle">
+  <header><div class="in"><h2 id="tTitle">Terapia o integratore</h2><button class="btn" id="tClose">Chiudi</button></div></header>
+  <form class="form" id="tform" novalidate>
+    <label class="f" for="tN">Nome</label><input type="text" id="tN" list="terNames" placeholder="es. Magnesio" autocomplete="off"><datalist id="terNames"></datalist>
+    <div class="two"><div><label class="f" for="tK">Tipo</label><select id="tK"><option value="integratore">Integratore</option><option value="farmaco">Farmaco</option></select></div><div><label class="f" for="tDose">Dose e frequenza</label><input type="text" id="tDose" placeholder="es. 1 bustina la sera"></div></div>
+    <div class="two"><div><label class="f" for="tDal">Dal</label><input type="date" id="tDal"></div><div><label class="f" for="tAl">Al</label><input type="date" id="tAl"></div></div>
+    <label class="check"><input type="checkbox" id="tOn"> Ancora in corso</label>
+    <label class="f" for="tDa">Indicato da</label><input type="text" id="tDa" placeholder="es. neurologa, pediatra">
+    <fieldset><legend>Note</legend><textarea id="tNote" rows="4" placeholder="es. motivo, cambi di dose, effetti notati"></textarea></fieldset>
+  </form>
+  <div class="foot"><div class="in"><button class="btn del" id="tDel" type="button">Elimina</button><button class="btn pri" id="tSave" type="button">Salva</button></div></div>
 </div>
 <div class="sheet" id="psheet" role="dialog" aria-modal="true" aria-labelledby="pTitle">
   <header><div class="in"><h2 id="pTitle">Nota di periodo</h2><button class="btn" id="pClose">Chiudi</button></div></header>

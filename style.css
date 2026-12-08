@@ -27,7 +27,7 @@ button{cursor:pointer}
 .muted{color:var(--mut);font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
 .view{display:none}.view.on{display:block}
-nav.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav.bar button{border:0;background:none;min-height:60px;font-size:13px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 nav.bar button svg{width:22px;height:22px}
 nav.bar button[aria-current=true]{color:var(--pri)}
@@ -247,3 +247,21 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .bkrem .in span{font-size:13px;color:#6b5a2a}
 .bkrem .row{margin:0;gap:8px}
 .top .tr{gap:8px}
+/* terapie e integratori */
+:root{--ter:#148c78}
+.ter{background:var(--card);border:1px solid var(--line);border-left:5px solid #9fb8b2;border-radius:14px;padding:12px 14px;margin-top:10px}
+.ter.on{border-left-color:var(--ter)}
+.tdot{width:10px;height:10px;border-radius:50%;background:#9fb8b2;flex:none}.ter.on .tdot{background:var(--ter)}
+.tchip{font-size:12px;font-weight:600;color:#0f6b5c;background:#e3f3ef;border-radius:999px;padding:2px 8px}
+.tmeta{font-size:14px;color:#3a3f5a;margin-top:4px}
+.tnote{font-size:14px;margin:6px 0 0;white-space:pre-wrap}
+.tcmp{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+.tcmp th{font-weight:700;color:var(--mut);text-align:right;padding:4px 6px;border-bottom:1px solid var(--line)}
+.tcmp td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.tcmp td:first-child{text-align:left;color:#3a3f5a}
+.tcmp th:nth-child(3),.tcmp td:nth-child(3){background:#eef8f5}
+.tfoot{font-size:12px;margin:6px 0 0}
+.cal .day .tbar{position:absolute;left:14%;right:14%;bottom:2px;height:2.5px;border-radius:2px;background:var(--ter);box-shadow:0 0 0 1px rgb(255 255 255/.7)}
+.tbl{display:inline-block;width:16px;height:4px;border-radius:2px;background:var(--ter);vertical-align:middle;margin-right:5px}
+.tday{font-size:14px;margin:4px 0 10px;color:#0f6b5c}
+@media(max-width:400px){nav.bar button{font-size:11.5px}}

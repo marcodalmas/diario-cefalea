@@ -152,7 +152,7 @@ export class Store {
   // Decifra tutto e restituisce lo stato: episodi, note di periodo e impostazioni.
   async loadState() {
     const recs = await this.rawAll();
-    const state = { eps: new Map(), pers: new Map(), days: new Map(), cfg: {} };
+    const state = { eps: new Map(), pers: new Map(), days: new Map(), ters: new Map(), cfg: {} };
     for (const r of recs) {
       if (r.deleted) continue;
       let obj;
@@ -162,6 +162,7 @@ export class Store {
       if (kind === 'ep') state.eps.set(id, { ...obj, id });
       else if (kind === 'per') state.pers.set(id, { ...obj, id });
       else if (kind === 'day') state.days.set(id, { ...obj, data: id });
+      else if (kind === 'ter') state.ters.set(id, { ...obj, id });
       else if (kind === 'cfg') state.cfg = { ...state.cfg, ...obj };
       else if (kind === 'img') state.img = { ...(state.img || {}), [id]: obj };
     }
