@@ -39,7 +39,7 @@ Puoi usare lo stesso progetto Supabase del Bilancio («The Ledger»): la tabella
 
 **Sugli altri dispositivi** (per esempio l'iPhone): «Ho già il diario su un altro dispositivo» → stessi dati del database + password dell'archivio.
 
-La password dell'archivio viene chiesta **a ogni apertura**; l'app si blocca da sola dopo 15 minuti in background e con il lucchetto in alto.
+La password dell'archivio viene chiesta **a ogni apertura**; l'app si blocca da sola dopo 15 minuti in background e con il lucchetto in alto. Si cambia da Impostazioni → **Password dell'archivio**: tutto viene ricifrato e gli altri dispositivi chiedono la nuova password alla prima sincronizzazione. I backup salvati prima del cambio si ripristinano con la password di allora.
 
 ## 4. Il resoconto per la neurologa
 

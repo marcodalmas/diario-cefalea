@@ -33,7 +33,7 @@ const icol=i=>'rgb('+rgbOf(i).join(',')+')';
 const iink=i=>i!=null&&i>=7?'#fff':'#1b1f33';
 const ZB=';box-shadow:inset 0 0 0 1.5px #c9ccd8';const zb=i=>i===0?ZB:'';
 
-const APP_VERSION='1.8.0';
+const APP_VERSION='1.9.0';
 let TER=[], editTid=null, EPS=[], PER=[], DAYS=new Map(), MIGR=false, editPid=null, SET={nome:'',dest:''}, editId=null, calM=null, selDay=null;
 const app={store:null,sync:new Sync(),status:{state:'off',msg:''}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -485,6 +485,13 @@ function renderSettings(){const c=app.sync.cfg,on=app.sync.loggedIn;
   '<div class="row"><button class="btn pri" id="sBak" type="button">Salva backup cifrato</button><label class="btn" for="fBak" style="display:inline-flex;align-items:center">Ripristina backup</label><input type="file" id="fBak" accept=".json,application/json" hidden></div>'+
   '</fieldset><fieldset><legend>Scala del dolore</legend>'+(SCALE?'<img class="scthumb" src="'+esc(SCALE.src)+'" alt="Scala del dolore caricata"><p class="muted" style="margin:6px 0 8px">'+esc(SCALE.nome||'')+' · mostrata nella scheda dell’episodio, sopra i numeri.</p>':'<p class="muted" style="margin:0 0 8px">Carica l’immagine della scala che usi con la neurologa (per esempio quella scaricata dal sito Wong-Baker FACES per uso personale). Viene mostrata così com’è, resta cifrata sui tuoi dispositivi e nel tuo database e non viene pubblicata.</p>')+
   '<div class="row"><label class="btn" for="fScale" style="display:inline-flex;align-items:center">'+(SCALE?'Sostituisci immagine':'Carica la scala del dolore')+'</label><input type="file" id="fScale" accept="image/png,image/jpeg,image/webp" hidden>'+(SCALE?'<button class="btn del" id="sScaleDel" type="button">Rimuovi</button>':'')+'</div>'+
+  '</fieldset><fieldset><legend>Password dell’archivio</legend><p class="muted" style="margin:0 0 8px">Cifra tutto il diario: qui, sugli altri dispositivi e nel database. Se la cambi, gli altri dispositivi te la chiederanno alla prossima apertura.</p>'+
+  '<button class="btn" id="pwOpen" type="button">Cambia password</button><div id="pwBox" hidden style="margin-top:10px">'+
+  '<label class="f" for="pwOld">Password attuale</label><input type="password" id="pwOld" autocomplete="current-password">'+
+  '<label class="f" for="pwNew">Nuova password (almeno 8 caratteri)</label><input type="password" id="pwNew" autocomplete="new-password">'+
+  '<label class="f" for="pwNew2">Ripeti la nuova password</label><input type="password" id="pwNew2" autocomplete="new-password">'+
+  '<p class="muted" style="margin:8px 0 0">Prima del cambio conviene salvare un backup (sezione Backup). I backup salvati finora restano apribili, anche dopo il cambio, con la password attuale. Se dimentichi la nuova password il diario non si può recuperare.</p>'+
+  '<p class="err" id="pwErr" hidden></p><div class="row" style="margin-top:10px"><button class="btn" id="pwCancel" type="button">Annulla</button><button class="btn pri" id="pwGo" type="button">Cambia password</button></div></div>'+
   '</fieldset><fieldset><legend>Questo dispositivo</legend><p class="muted" style="margin:0 0 8px">L’app chiede la password dell’archivio a ogni apertura e si blocca da sola dopo 15 minuti in background.</p><div class="row"><button class="btn" id="sLock" type="button">Blocca ora</button><button class="btn del" id="sWipe" type="button">Cancella i dati da questo dispositivo</button></div>'+
   '<p class="muted" style="margin:8px 0 0">«Cancella» toglie il diario solo da qui: resta nel database e sugli altri dispositivi.</p></fieldset>'+'<p class="muted" style="margin:18px 0 0;text-align:center">Diario delle cefalee · versione '+APP_VERSION+'<br><button class="more" id="sUpd" type="button" style="padding:6px 0 0">Cerca aggiornamenti</button></p>'}
 $('#gear').onclick=openSettings;$('#sClose').onclick=closeSettings;
@@ -504,7 +511,7 @@ $('#ssheet').addEventListener('click',async e=>{const t=e.target.closest('button
  if(t.id==='sExp'){const data={app:'diario-cefalea',tipo:'dati-leggibili',esportato:new Date().toISOString(),impostazioni:{nome:SET.nome,dest:SET.dest},episodi:EPS.slice().sort(byKey),periodi:PER.slice().sort((a,b)=>a.from.localeCompare(b.from)),giorni:[...DAYS.values()].sort((a,b)=>a.data.localeCompare(b.data)).map(o=>({data:o.data,testo:o.testo}))};
   await save('Diario cefalea - dati leggibili '+today()+'.json',JSON.stringify(data,null,1),'application/json')}
  if(t.id==='sBak'){await exportBackup()}
- if(t.id==='sLock'){lockApp()}
+ if(t.id==='sLock'){lockApp()}if(t.id==='pwOpen'){$('#pwBox').hidden=false;t.hidden=true;$('#pwOld').focus()}if(t.id==='pwCancel'){$('#pwBox').hidden=true;$('#pwOpen').hidden=false;['pwOld','pwNew','pwNew2'].forEach(i=>$('#'+i).value='');$('#pwErr').hidden=true}if(t.id==='pwGo'){await changePw()}
  if(t.id==='sWipe'){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='Tocca ancora: cancello da questo dispositivo';setTimeout(()=>{t.dataset.arm='';t.textContent='Cancella i dati da questo dispositivo'},5000);return}
   app.sync.signOut();await app.store.wipe();location.reload()}});
 $('#ssheet').addEventListener('change',async e=>{if(e.target.id==='sBkFreq'){BK.freq=e.target.value;localStorage.removeItem(LS_SNZ);await putBk();showBkRem();toast('Promemoria aggiornato');return}
@@ -512,7 +519,7 @@ $('#ssheet').addEventListener('change',async e=>{if(e.target.id==='sBkFreq'){BK.
  if(e.target.id==='fScale'){try{await loadScale(f)}catch(ex){toast(ex.message)}e.target.value='';renderSettings();return}
  try{const data=JSON.parse(await f.text());
   if(e.target.id==='fImp')await importReadable(data);
-  if(e.target.id==='fBak'){const n=await app.store.importBackup(data,null);await loadAll();scheduleSync(300);toast(n+' elementi ripristinati')}}
+  if(e.target.id==='fBak'){let n;try{n=await app.store.importBackup(data,null)}catch(ex){if(ex.code!=='oldpw')throw ex;const pw=prompt('Questo backup è stato salvato con una password precedente dell’archivio. Inseriscila per ripristinarlo:');if(!pw)return;n=await app.store.importBackup(data,pw)}await loadAll();scheduleSync(300);toast(n+' elementi ripristinati')}}
  catch(ex){toast(ex.message||'File non leggibile')}
  e.target.value='';renderSettings()});
 // Dati leggibili: il file esportato da questa app o quello preparato dal diario in PDF.
@@ -576,7 +583,7 @@ async function runSync(force){if(!app.store||!app.store.key||!app.sync.loggedIn)
  if(syncing){syncAgain=true;return}syncing=true;
  try{app.status={state:'busy',msg:'Sincronizzo…'};renderStatus();const r=await app.sync.run(app.store);
   if(r.pulled)await loadAll();app.status={state:'ok',msg:'Sincronizzato alle '+nowT()}}
- catch(e){app.status={state:'err',msg:e.message};if(force)toast(e.message)}
+ catch(e){if(e.code==='rekeyed'){const k=app.store.key;app.status={state:'err',msg:e.message};syncing=false;renderRekey(e.rmeta,k);return}app.status={state:'err',msg:e.message};if(force)toast(e.message)}
  finally{syncing=false;renderStatus();const st=$('#sStat');if(st)st.textContent=app.status.msg;if(syncAgain){syncAgain=false;scheduleSync(500)}}}
 function renderStatus(){const d=$('#syncdot');if(!d)return;const s=app.sync.loggedIn?app.status.state:'off';d.className='syncdot '+s;
  d.title=app.sync.loggedIn?(app.status.msg||'Database collegato'):'Solo su questo dispositivo';d.setAttribute('aria-label',d.title)}
@@ -603,9 +610,37 @@ function renderJoin(){gate('<h1>Collega questo dispositivo</h1><p class="muted">
    const rm=await app.sync.remoteMeta();if(!rm)throw new Error('Nel database non c’è ancora un diario: crealo prima sul primo dispositivo e collegalo al database.');
    await app.store.adoptMeta(rm,$('#vp').value);await app.sync.run(app.store);await enter();toast('Dispositivo collegato')}
   catch(ex){er.hidden=false;er.textContent=ex.message;b.disabled=false;b.textContent='Collega'}}}
+// ---- Cambio password ----
+async function changePw(){const a=$('#pwOld').value,b=$('#pwNew').value,c=$('#pwNew2').value,er=$('#pwErr'),btn=$('#pwGo');const fail=m=>{er.hidden=false;er.textContent=m};er.hidden=true;
+ if(!a)return fail('Inserisci la password attuale.');if(b.length<8)return fail('La nuova password deve avere almeno 8 caratteri.');if(b!==c)return fail('Le due nuove password non coincidono.');if(a===b)return fail('La nuova password è uguale a quella attuale.');
+ if(!confirm('Cambiare la password dell’archivio? Su ogni altro dispositivo ti verrà chiesta la nuova password.'))return;
+ clearTimeout(syncTimer);while(syncing)await new Promise(r=>setTimeout(r,200));syncing=true;btn.disabled=true;btn.textContent='Cambio in corso…';
+ try{const online=app.sync.loggedIn;
+  if(online){try{await app.sync.run(app.store)}catch(ex){throw new Error('Prima del cambio devo allineare il database, ma non ci riesco: '+ex.message+' Riprova quando sei connesso.')}}
+  const p=await app.store.prepareRekey(a,b);
+  if(online){try{await app.sync.pushRekey(p.records,p.meta)}catch(ex){throw new Error('Cambio non riuscito, la password resta quella di prima. '+ex.message)}}
+  await app.store.commitRekey(p,!online);
+  localStorage.removeItem(LS_BK);BK.last=0;await putBk();
+  syncing=false;await loadAll();renderSettings();showBkRem();toast('Password cambiata');
+  alert('Password cambiata.'+(online?' Sugli altri dispositivi ti verrà chiesta la nuova password alla prossima apertura.':'')+' Salva subito un nuovo backup: quelli fatti finora si aprono con la password di prima.')}
+ catch(ex){fail(ex.message&&ex.message.startsWith('Password errata')?'La password attuale non è corretta.':ex.message)}
+ finally{syncing=false;const b2=$('#pwGo');if(b2){b2.disabled=false;b2.textContent='Cambia password'}scheduleSync(800)}}
+// La password è stata cambiata su un altro dispositivo: chiede la nuova e aggiorna la copia locale.
+function renderRekey(rmeta,oldKey){$('#appRoot').hidden=true;
+ gate('<h1>Nuova password dell’archivio</h1><p class="muted">La password dell’archivio è stata cambiata su un altro dispositivo. Inserisci la nuova password per aggiornare anche questo.</p><form id="gf" novalidate><label class="f" for="np">Nuova password</label><input type="password" id="np" autocomplete="current-password">'+
+ (oldKey?'':'<label class="f" for="op">Password di prima</label><input type="password" id="op" autocomplete="off"><p class="muted" style="margin:6px 0 0">Serve per conservare le modifiche fatte qui e non ancora sincronizzate. Se non la ricordi lascia vuoto: il diario verrà riscaricato dal database.</p>')+
+ '<p class="err" id="gErr" hidden></p><button class="btn pri big" style="margin-top:14px">Aggiorna</button></form>');
+ $('#gf').onsubmit=async e=>{e.preventDefault();const er=$('#gErr');er.hidden=true;
+  try{let k=oldKey;if(!k){const op=$('#op').value;if(op){try{k=await app.store.keyFor(await app.store.getMeta(),op)}catch{throw new Error('La password di prima non è corretta.')}}
+     else{const n=(await app.store.counts()).dirty;if(n&&!confirm(n+' modifiche fatte su questo dispositivo non sono ancora sincronizzate e andranno perse. Continuare?'))return}}
+   try{await app.store.adoptRekey(rmeta,$('#np').value,k)}catch{throw new Error('La nuova password non è corretta.')}
+   app.sync.resetCursor();await enter();toast('Archivio aggiornato con la nuova password')}
+  catch(ex){er.hidden=false;er.textContent=ex.message}}}
 function renderLock(){gate('<h1>Diario delle cefalee</h1><form id="gf" novalidate><label class="f" for="lp">Password dell’archivio</label><input type="password" id="lp" autocomplete="current-password">'+
  '<p class="err" id="gErr" hidden></p><button class="btn pri big" style="margin-top:14px">Apri</button></form>');
- $('#gf').onsubmit=async e=>{e.preventDefault();try{await app.store.unlock($('#lp').value);await enter()}catch(ex){$('#gErr').hidden=false;$('#gErr').textContent=ex.message}}}
+ $('#gf').onsubmit=async e=>{e.preventDefault();const pw=$('#lp').value;try{await app.store.unlock(pw);await enter()}catch(ex){
+  try{if(app.sync.loggedIn){const lm=await app.store.getMeta(),rm=await app.sync.remoteMeta();if(rm&&lm&&rm.salt!==lm.salt&&(rm.prev||[]).includes(lm.salt)){await app.store.keyFor(rm,pw);renderRekey(rm,null);$('#np').value=pw;return}}}catch(x){}
+  $('#gErr').hidden=false;$('#gErr').textContent=ex.message}}}
 async function enter(){$('#gate').hidden=true;$('#gate').innerHTML='';$('#appRoot').hidden=false;await loadAll();renderStatus();showBkRem();scheduleSync(300)}
 // iPhone (app sulla schermata Home): dopo che la tastiera si chiude, iOS a volte lascia la «finestra» più corta
 // e le barre fisse in basso restano a metà schermo. Le riallineo al bordo reale dello schermo.
